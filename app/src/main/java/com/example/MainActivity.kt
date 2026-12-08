@@ -147,7 +147,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             // «الواجهات 2» has its own colour themes: the system bars follow the chosen one, not the classic look.
             val signedIn = viewModel.isLoggedIn.collectAsStateWithLifecycle().value
-            val inV2 = signedIn && shellPref.value == com.example.domain.ShellPref.V2
+            val inV2 = signedIn && (shellPref.value == com.example.domain.ShellPref.V2 || shellPref.value == com.example.domain.ShellPref.AUTO)
             val v2Spec = com.example.domain.v2.V2Themes.of(v2Theme.value, phoneIsDark())
             BukhariTheme(
                 darkTheme = if (inV2) v2Spec.dark else com.example.ui.theme.ThemeState.dark,
@@ -174,7 +174,7 @@ class MainActivity : ComponentActivity() {
                 val logoutConfirmation by viewModel.logoutConfirmation.collectAsStateWithLifecycle()
                 val foreignUnsentWork by viewModel.foreignUnsentWork.collectAsStateWithLifecycle()
                 val assignableUsers by viewModel.assignableUsers.collectAsStateWithLifecycle()
-                val useV2 = currentUser != null && shellPref.value == com.example.domain.ShellPref.V2
+                val useV2 = currentUser != null && (shellPref.value == com.example.domain.ShellPref.V2 || shellPref.value == com.example.domain.ShellPref.AUTO)
                 val useSimple = !useV2 && currentUser?.let { com.example.domain.RoleShell.useSimple(it.role, shellPref.value) } == true
                 var showChangePassword by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
                 val sheetRows by viewModel.sheetRows.collectAsStateWithLifecycle()
@@ -477,8 +477,8 @@ class MainActivity : ComponentActivity() {
                                         changePassword = { showChangePassword = true },
                                         logout = { viewModel.requestLogout() },
                                         leaveV2 = {
-                                            shellPref.value = com.example.domain.ShellPref.AUTO
-                                            uiPrefs.edit().putString("shell_pref", com.example.domain.ShellPref.AUTO.key).apply()
+                                            shellPref.value = com.example.domain.ShellPref.FULL
+                                            uiPrefs.edit().putString("shell_pref", com.example.domain.ShellPref.FULL.key).apply()
                                         },
                                         openClassic = { screen ->
                                             shellPref.value = com.example.domain.ShellPref.FULL
