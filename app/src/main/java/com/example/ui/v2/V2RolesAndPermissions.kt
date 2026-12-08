@@ -160,7 +160,8 @@ fun V2UserAccessDialog(
                 Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (user == null) {
+                val canManage = Permissions.can("users.manage")
+                if (user == null || canManage) {
                     OutlinedTextField(
                         name, { name = it }, label = { Text("الاسم الكامل *") }, singleLine = true,
                         textStyle = V2Type.body, shape = RoundedCornerShape(16.dp), colors = v2FieldColors(),
@@ -178,12 +179,14 @@ fun V2UserAccessDialog(
                         textStyle = V2Type.body, shape = RoundedCornerShape(16.dp), colors = v2FieldColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
-                        password, { password = it }, label = { Text("كلمة المرور المؤقتة *") }, singleLine = true,
-                        supportingText = { Text("سيُطلب من المستخدم تغييرها عند أول دخول.") },
-                        textStyle = V2Type.body, shape = RoundedCornerShape(16.dp), colors = v2FieldColors(),
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    if (user == null) {
+                        OutlinedTextField(
+                            password, { password = it }, label = { Text("كلمة المرور المؤقتة *") }, singleLine = true,
+                            supportingText = { Text("سيُطلب من المستخدم تغييرها عند أول دخول.") },
+                            textStyle = V2Type.body, shape = RoundedCornerShape(16.dp), colors = v2FieldColors(),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
 
                 if (canGrant) {
@@ -385,7 +388,7 @@ fun V2UserAccessDialog(
             }
         },
         confirmButton = {
-            val valid = user != null || (name.isNotBlank() && phone.isNotBlank() && password.length >= 6)
+            val valid = name.isNotBlank() && phone.isNotBlank() && (user != null || password.length >= 6)
             TextButton(
                 enabled = valid && !saving,
                 onClick = {
@@ -413,9 +416,9 @@ fun V2UserAccessDialog(
                         }
                     } else {
                         body["id"] = user.id
-                        body["name"] = user.name
-                        body["phone"] = user.phone
-                        body["email"] = user.email.ifBlank { null }
+                        body["name"] = name.trim()
+                        body["phone"] = phone.trim()
+                        body["email"] = email.trim().ifBlank { null }
                         body["expectedUpdatedAt"] = user.updatedAt
                         if (canGrant) {
                             if (role != user.role) body["role"] = role

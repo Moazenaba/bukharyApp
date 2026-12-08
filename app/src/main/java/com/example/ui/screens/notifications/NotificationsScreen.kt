@@ -144,7 +144,7 @@ fun NotificationsScreen(
                     OutlinedTextField(description, { description = it }, label = { Text("نص التنبيه") }, minLines = 3, modifier = Modifier.fillMaxWidth())
                     Text("إلى مين؟", fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        NoticeTo.values().forEach { o -> FilterChip(selected = to == o, onClick = { to = o; armed = false }, label = { Text(o.label) }) }
+                        listOf(NoticeTo.ALL, NoticeTo.GROUP, NoticeTo.PEOPLE).forEach { o -> FilterChip(selected = to == o, onClick = { to = o; armed = false }, label = { Text(o.label) }) }
                     }
                     when (to) {
                         NoticeTo.ALL -> Text("يوصل لكل المستخدمين المعتمدين.", style = MaterialTheme.typography.bodySmall, color = tFg(TextMuted))
@@ -167,6 +167,7 @@ fun NotificationsScreen(
                             }
                             if (picked.isNotEmpty()) Text("تم اختيار ${picked.size}", style = MaterialTheme.typography.labelSmall, color = tFg(TextMuted))
                         }
+                        else -> {}
                     }
                     reach?.let { n ->
                         Text(if (n == 0) "لا يوجد مستلمون لهذا الاختيار." else "سيصل إلى $n شخص.", fontWeight = FontWeight.Bold,

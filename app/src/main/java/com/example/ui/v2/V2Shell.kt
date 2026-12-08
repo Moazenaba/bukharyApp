@@ -155,7 +155,10 @@ class V2Actions(
 )
 
 /** Pages that open on top of a tab (with a back arrow). */
-enum class V2Page(val title: String) { INBOX("الإشعارات"), EXAMS("الامتحانات"), CALENDAR("التقويم"), ACCOUNT("حسابي"), AUDIT("سجل التدقيق") }
+enum class V2Page(val title: String) {
+    INBOX("الإشعارات"), EXAMS("الامتحانات"), CALENDAR("التقويم"), ACCOUNT("حسابي"),
+    AUDIT("سجل التدقيق"), DATABASE("حالة قاعدة البيانات")
+}
 
 @Composable
 fun V2Shell(
@@ -166,7 +169,8 @@ fun V2Shell(
     onCloseCommittee: () -> Unit,
     /** The long classic forms (scoring, sheet, full edit), opened from inside a V2 committee. */
     legacyForm: @Composable (Committee, Int, () -> Unit) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    databasePage: @Composable () -> Unit = {}
 ) {
     val p = LocalV2.current
     val role = data.user.role.roleKey
@@ -180,8 +184,8 @@ fun V2Shell(
     var filter by rememberSaveable { mutableStateOf(V2Filter.ALL) }
     var legacy by rememberSaveable { mutableStateOf<Pair<String, Int>?>(null) }
 
-    // Admins see the number of join requests on the board, so the people list loads once on entry.
-    androidx.compose.runtime.LaunchedEffect(role) { if (V2Tool.USERS in tools && V2Tools.isAdmin(role)) actions.loadStaff() }
+    // Managers see the number of join requests on the board, so the people list loads once on entry.
+    androidx.compose.runtime.LaunchedEffect(role) { if (V2Tool.USERS in tools && (V2Tools.isAdmin(role) || role == "exams_manager")) actions.loadStaff() }
 
     val open = selectedCommitteeId?.let { id -> data.committees.firstOrNull { it.id == id } }
     val legacyCommittee = legacy?.let { (id, _) -> data.committees.firstOrNull { it.id == id } }
@@ -265,6 +269,7 @@ fun V2Shell(
                     pg == V2Page.CALENDAR -> V2CalendarScreen(data, actions, onOpenCommittee)
                     pg == V2Page.ACCOUNT -> V2AccountScreen(data, actions)
                     pg == V2Page.AUDIT -> V2AuditScreen()
+                    pg == V2Page.DATABASE -> databasePage()
                     else -> when (t) {
                         V2Tab.NOW -> V2NowScreen(data, actions, onOpenCommittee)
                         V2Tab.MINE -> V2CommitteeListScreen(data, onOpenCommittee, filter, { filter = it }, mineOnly = true)
