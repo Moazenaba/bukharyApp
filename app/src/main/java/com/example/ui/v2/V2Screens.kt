@@ -3,14 +3,19 @@ package com.example.ui.v2
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
 import com.example.BuildConfig
+import com.example.data.model.UserRole
 import com.example.ui.components.UiMessages
 import com.example.update.AppUpdater
 import com.example.update.UpdateStatus
@@ -551,7 +556,7 @@ fun V2PeopleScreen(data: V2Data, actions: V2Actions, tools: Set<V2Tool>) {
         item(key = "search") {
             V2SearchField(query, { query = it }, "الاسم أو رقم الموبايل")
         }
-        if (canManage || canGrant || canReadProfiles) {
+        if (canManage || canGrant) {
             item(key = "roles-tools") {
                 V2Group {
                     if (canManage) {
@@ -562,11 +567,11 @@ fun V2PeopleScreen(data: V2Data, actions: V2Actions, tools: Set<V2Tool>) {
                             onClick = { creatingUser = true }
                         )
                     }
-                    if (canManage && (canGrant || canReadProfiles)) V2Divider()
-                    if (canGrant || canReadProfiles) {
+                    if (canManage && canGrant) V2Divider()
+                    if (canGrant) {
                         V2Row(
-                            title = "أدوار وقوالب الصلاحيات",
-                            subtitle = if (data.profiles.isNotEmpty()) "${data.profiles.size} قالب صلاحيات · دليل الأدوار الخمسة" else "دليل الأدوار والصلاحيات وإدارة القوالب",
+                            title = "دليل الأدوار والصلاحيات",
+                            subtitle = "الأدوار الخمسة وصلاحيات المنظومة",
                             mark = { V2Mark(icon = Icons.Default.AdminPanelSettings) },
                             onClick = { showRolesAndProfiles = true }
                         )
@@ -620,13 +625,7 @@ fun V2PeopleScreen(data: V2Data, actions: V2Actions, tools: Set<V2Tool>) {
         )
     }
     if (showRolesAndProfiles) {
-        V2RolesAndProfilesDialog(
-            data = data,
-            canWriteProfiles = canWriteProfiles,
-            onDismiss = { showRolesAndProfiles = false },
-            onSaveProfile = { prof, done -> actions.saveProfile(prof, done) },
-            onDeleteProfile = { prof -> actions.deleteProfile(prof) }
-        )
+        V2RolesGuideDialog(onDismiss = { showRolesAndProfiles = false })
     }
     rejecting?.let { u ->
         AlertDialog(
@@ -1089,8 +1088,21 @@ fun V2InboxScreen(data: V2Data, actions: V2Actions, onOpen: (String) -> Unit) {
 
 @Composable
 fun V2ExamsScreen(data: V2Data, actions: V2Actions) {
-    val p = LocalV2.current
+    val canAddExam = (data.user.role == UserRole.SUPER_ADMIN || data.user.role == UserRole.ADMIN) && Permissions.can("exams.write")
+    var addingExam by remember { mutableStateOf(false) }
+
     V2Scroll {
+        if (canAddExam) {
+            item(key = "add-exam") {
+                V2Button(
+                    text = "إضافة امتحان",
+                    onClick = { addingExam = true },
+                    kind = V2ButtonKind.CTA,
+                    icon = Icons.Default.Add,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
         item(key = "list") {
             if (data.exams.isEmpty()) V2Empty("لا توجد أوراق متاحة لك", "تظهر الورقة هنا عندما تتيحها الإدارة لك أو تُكلَّف بمراقبة امتحان.")
             else V2Group {
@@ -1112,6 +1124,92 @@ fun V2ExamsScreen(data: V2Data, actions: V2Actions) {
             }
         }
     }
+
+    if (addingExam) {
+        V2AddExamDialog(
+            onDismiss = { addingExam = false },
+            onSave = { exam, pdf ->
+                actions.saveExam(exam, pdf)
+                addingExam = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun V2AddExamDialog(
+    onDismiss: () -> Unit,
+    onSave: (Exam, android.net.Uri?) -> Unit
+) {
+    val p = LocalV2.current
+    var title by remember { mutableStateOf("") }
+    var book by remember { mutableStateOf("") }
+    var branch by remember { mutableStateOf("") }
+    var notes by remember { mutableStateOf("") }
+    var pdfUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    val pickPdf = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) pdfUri = uri
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = p.sheet,
+        title = { Text("إضافة امتحان جديد", style = V2Type.heading, color = p.ink) },
+        text = {
+            Column(
+                Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    title, { title = it }, label = { Text("عنوان الامتحان *") }, singleLine = true,
+                    textStyle = V2Type.body, shape = RoundedCornerShape(16.dp), colors = v2FieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    book, { book = it }, label = { Text("الكتاب / المقرر *") }, singleLine = true,
+                    textStyle = V2Type.body, shape = RoundedCornerShape(16.dp), colors = v2FieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    branch, { branch = it }, label = { Text("الفرع (اختياري)") }, singleLine = true,
+                    textStyle = V2Type.body, shape = RoundedCornerShape(16.dp), colors = v2FieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    notes, { notes = it }, label = { Text("ملاحظات (اختياري)") }, minLines = 2,
+                    textStyle = V2Type.body, shape = RoundedCornerShape(16.dp), colors = v2FieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                V2Button(
+                    text = if (pdfUri == null) "إرفاق ملف PDF (اختياري)" else "تم اختيار ملف PDF ✓ (اضغط للتغيير)",
+                    onClick = { pickPdf.launch("application/pdf") },
+                    kind = V2ButtonKind.OUTLINE,
+                    icon = Icons.Default.UploadFile,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = title.isNotBlank() && book.isNotBlank(),
+                onClick = {
+                    val exam = Exam(
+                        id = "exam-${java.util.UUID.randomUUID()}",
+                        title = title.trim(),
+                        book = book.trim(),
+                        branch = branch.trim(),
+                        hasFile = false,
+                        uploadedAt = "",
+                        notes = notes.trim()
+                    )
+                    onSave(exam, pdfUri)
+                }
+            ) { Text("حفظ الامتحان", style = V2Type.bodyStrong) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("إلغاء", style = V2Type.body) }
+        }
+    )
 }
 
 @Composable
