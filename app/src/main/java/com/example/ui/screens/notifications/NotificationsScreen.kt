@@ -186,7 +186,6 @@ fun NotificationsScreen(
                                 label = { Text("#${c.committeeNumber} ${c.committeeName}${if (c.courseName.isNotBlank()) " — ${c.courseName}" else ""}") }
                             )
                         }
-                        else -> {}
                     }
                     Text("يصل التنبيه أيضاً كإشعار على هواتف المستخدمين.", style = MaterialTheme.typography.labelSmall, color = tFg(TextMuted))
                 }
