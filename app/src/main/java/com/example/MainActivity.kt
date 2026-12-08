@@ -517,7 +517,8 @@ class MainActivity : ComponentActivity() {
                                                 ) + access,
                                                 "تم اعتماد حساب ${u.name} ✓"
                                             ) { }
-                                        }
+                                        },
+                                        saveExam = { exam, pdf -> viewModel.saveExamWithFile(exam, pdf) }
                                     ),
                                     selectedCommitteeId = selectedCommitteeId,
                                     onOpenCommittee = { viewModel.openCommitteeDetail(it) },

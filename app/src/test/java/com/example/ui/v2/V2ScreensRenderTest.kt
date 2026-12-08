@@ -80,7 +80,7 @@ class V2ScreensRenderTest {
     private fun grant(role: UserRole) {
         Permissions.role = role.roleKey
         val head = listOf("committees.read", "committees.reception", "committees.scoring", "committees.finalize", "committees.members", "committees.update", "assignments.manage", "users.read", "exams.read", "exams.file", "tasks.read")
-        val admin = head + listOf("users.manage", "users.grant", "notifications.create", "settings.write", "committees.create")
+        val admin = head + listOf("users.manage", "users.grant", "notifications.create", "settings.write", "committees.create", "exams.write")
         Permissions.actions = when (role) {
             UserRole.SHEIKH -> listOf("committees.read", "tasks.read")
             UserRole.COMMITTEE_HEAD -> head
@@ -202,7 +202,7 @@ class V2ScreensRenderTest {
     @Test fun `super admin, dark theme`() =
         run(UserRole.SUPER_ADMIN, listOf(V2Themes.NIGHT), listOf("لوحة", "اللجان", "الناس", "المزيد"), listOf("لوحة"))
 
-    @Test fun `admin people screen opens roles and profiles natively in V2`() {
+    @Test fun `admin people screen opens roles guide natively in V2`() {
         grant(UserRole.ADMIN)
         compose.setContent {
             V2Theme(theme = V2Themes.SAND) {
@@ -219,10 +219,32 @@ class V2ScreensRenderTest {
         tab("الناس")[0].performClick()
         compose.waitForIdle()
         compose.onNodeWithText("إضافة مستخدم مباشر").assertExists()
-        compose.onNodeWithText("أدوار وقوالب الصلاحيات").assertExists()
+        compose.onNodeWithText("دليل الأدوار والصلاحيات").assertExists()
         assertFingerSized("people roles rows")
-        compose.onNodeWithText("أدوار وقوالب الصلاحيات").performClick()
+        compose.onNodeWithText("دليل الأدوار والصلاحيات").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("دليل الأدوار").assertExists()
+        compose.onNodeWithText("الأدوار الوظيفية").assertExists()
+    }
+
+    @Test fun `add exam button is shown for admin and hidden for exams manager`() {
+        grant(UserRole.ADMIN)
+        compose.setContent {
+            V2Theme(theme = V2Themes.SAND) {
+                V2ExamsScreen(data = data(UserRole.ADMIN, V2Themes.SAND), actions = noop)
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("إضافة امتحان").assertExists()
+    }
+
+    @Test fun `add exam button is hidden for exams manager`() {
+        grant(UserRole.EXAMS_MANAGER)
+        compose.setContent {
+            V2Theme(theme = V2Themes.SAND) {
+                V2ExamsScreen(data = data(UserRole.EXAMS_MANAGER, V2Themes.SAND), actions = noop)
+            }
+        }
+        compose.waitForIdle()
+        compose.onAllNodesWithText("إضافة امتحان").fetchSemanticsNodes().let { assertTrue(it.isEmpty()) }
     }
 }

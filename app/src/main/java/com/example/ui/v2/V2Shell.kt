@@ -151,7 +151,8 @@ class V2Actions(
     val saveProfile: (PermissionProfileDto, done: (Boolean) -> Unit) -> Unit = { _, d -> d(false) },
     val deleteProfile: (PermissionProfileDto) -> Unit = {},
     /** Approves a join request with full role, permissions/profile, and committee/exam scopes. */
-    val approveWithAccess: (StaffUserDto, access: Map<String, Any?>) -> Unit = { _, _ -> }
+    val approveWithAccess: (StaffUserDto, access: Map<String, Any?>) -> Unit = { _, _ -> },
+    val saveExam: (Exam, android.net.Uri?) -> Unit = { _, _ -> }
 )
 
 /** Pages that open on top of a tab (with a back arrow). */
