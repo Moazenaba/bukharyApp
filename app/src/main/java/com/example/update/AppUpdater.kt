@@ -74,8 +74,9 @@ object AppUpdater {
 
     private val client by lazy {
         OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(60, TimeUnit.SECONDS)
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(120, TimeUnit.SECONDS)
+            .callTimeout(180, TimeUnit.SECONDS)
             .build()
     }
 
@@ -184,12 +185,17 @@ object AppUpdater {
 
     private fun download(url: String, target: File) {
         val part = File(target.path + ".part")
-        client.newCall(Request.Builder().url(url).build()).execute().use { res ->
-            if (!res.isSuccessful) throw IllegalStateException("HTTP ${res.code}")
-            val body = res.body ?: throw IllegalStateException("Empty body")
-            part.outputStream().use { out -> body.byteStream().copyTo(out) }
+        try {
+            client.newCall(Request.Builder().url(url).build()).execute().use { res ->
+                if (!res.isSuccessful) throw IllegalStateException("HTTP ${res.code}")
+                val body = res.body ?: throw IllegalStateException("Empty body")
+                part.outputStream().use { out -> body.byteStream().copyTo(out) }
+            }
+            if (target.exists()) target.delete()
+            if (!part.renameTo(target)) throw IllegalStateException("Could not save the update")
+        } finally {
+            if (part.exists()) part.delete()
         }
-        if (!part.renameTo(target)) throw IllegalStateException("Could not save the update")
     }
 
     private fun sha256(file: File): String {
@@ -359,5 +365,12 @@ object AppUpdater {
 
     fun cancelNotification(context: Context) {
         context.getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
+    }
+
+    /** Updates [report] when PackageInstaller reports a failure (e.g. signature conflict). */
+    fun onInstallFailed(status: Int, detail: String) {
+        val prev = _report.value
+        val mapped = if (status == PackageInstaller.STATUS_FAILURE_CONFLICT) UpdateStatus.WRONG_SIGNATURE else UpdateStatus.DOWNLOAD_FAILED
+        _report.value = (prev ?: UpdateReport(mapped, installedName)).copy(status = mapped, detail = detail)
     }
 }

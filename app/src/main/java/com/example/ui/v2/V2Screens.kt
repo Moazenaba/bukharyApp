@@ -7,8 +7,16 @@ import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.BuildConfig
 import com.example.ui.components.UiMessages
+import com.example.update.AppUpdater
+import com.example.update.UpdateStatus
+import com.example.update.UpdateText
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
@@ -764,10 +772,14 @@ fun V2AccountScreen(data: V2Data, actions: V2Actions) {
 
 @Composable
 private fun V2AccountRows(data: V2Data, actions: V2Actions) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var choosingTheme by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
     // A tap on sync shows a spinner for a moment, so it never looks like nothing happened.
     var syncing by remember { mutableStateOf(false) }
+    var checkingUpdate by remember { mutableStateOf(false) }
+    val updateReport by AppUpdater.report.collectAsState()
     // The spinner stops when the sync really ends; 15 seconds is only a safety net if the phone never answers.
     LaunchedEffect(syncing) { if (syncing) { delay(15000); syncing = false } }
     Column(verticalArrangement = Arrangement.spacedBy(V2Gap)) {
@@ -783,6 +795,28 @@ private fun V2AccountRows(data: V2Data, actions: V2Actions) {
         V2Row("مزامنة الآن", if (data.isOnline) null else "بدون اتصال", mark = { V2Mark(icon = Icons.Default.Sync) },
             trailing = { if (syncing) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = LocalV2.current.muted) },
             onClick = { if (!syncing) { syncing = true; actions.sync { syncing = false } } })
+        V2Divider()
+        val r = updateReport
+        val updateSubtitle = if (checkingUpdate) "جارٍ فحص التحديثات…"
+        else r?.let { UpdateText.title(it) } ?: "اضغط لفحص التحديثات"
+        V2Row(
+            title = "تحديث التطبيق (${BuildConfig.VERSION_NAME})",
+            subtitle = updateSubtitle,
+            mark = { V2Mark(icon = Icons.Default.SystemUpdate, late = r != null && !UpdateText.actionable(r.status) && r.status != UpdateStatus.UP_TO_DATE) },
+            trailing = { if (checkingUpdate) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = LocalV2.current.muted) },
+            onClick = {
+                if (!checkingUpdate) {
+                    when (r?.status) {
+                        UpdateStatus.READY -> scope.launch { checkingUpdate = true; AppUpdater.updateNow(context); checkingUpdate = false }
+                        UpdateStatus.NEEDS_PERMISSION -> runCatching { context.startActivity(AppUpdater.permissionSettingsIntent(context)) }
+                        UpdateStatus.WRONG_SIGNATURE -> runCatching {
+                            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(r.apkUrl)))
+                        }
+                        else -> scope.launch { checkingUpdate = true; AppUpdater.check(context); checkingUpdate = false }
+                    }
+                }
+            }
+        )
         V2Divider()
         V2Row("تغيير كلمة المرور", mark = { V2Mark(icon = Icons.Default.Lock) }, onClick = actions.changePassword)
     }
