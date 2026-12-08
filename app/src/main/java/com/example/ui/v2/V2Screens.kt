@@ -672,14 +672,14 @@ fun V2MoreScreen(data: V2Data, actions: V2Actions, tools: Set<V2Tool>, onPage: (
                     if (V2Tool.AUDIT in tools) V2Row("سجل التدقيق", "من عمل إيه ومتى", mark = { V2Mark(icon = Icons.Default.History) }, onClick = { onPage(V2Page.AUDIT) })
                     if (V2Tool.DATABASE in tools) {
                         if (V2Tool.AUDIT in tools) V2Divider()
-                        V2Row("حالة قاعدة البيانات", "يفتح في الواجهة الكاملة", mark = { V2Mark(icon = Icons.Default.Storage) }, onClick = { actions.openClassic(AppNavScreen.DATABASE_INSPECTOR) })
+                        V2Row("حالة قاعدة البيانات", "حالة المزامنة والتعديلات المعلّقة", mark = { V2Mark(icon = Icons.Default.Storage) }, onClick = { onPage(V2Page.DATABASE) })
                     }
                 }
             }
         }
         item(key = "account") { V2AccountRows(data, actions) }
     }
-    if (sending) V2NoticeDialog(data.staff, actions.loadStaff, onDismiss = { sending = false }) { t, b, audience, urgent, done -> actions.sendNoticeTo(t, b, audience, urgent) { ok -> done(ok); if (ok) sending = false } }
+    if (sending) V2NoticeDialog(data.staff, data.committees, data.today, actions.loadStaff, onDismiss = { sending = false }) { t, b, audience, urgent, done -> actions.sendNoticeTo(t, b, audience, urgent) { ok -> done(ok); if (ok) sending = false } }
     if (showingSent) V2SentNoticesDialog(onDismiss = { showingSent = false })
     if (choosingCourse) {
         AlertDialog(
@@ -785,8 +785,6 @@ private fun V2AccountRows(data: V2Data, actions: V2Actions) {
             onClick = { if (!syncing) { syncing = true; actions.sync { syncing = false } } })
         V2Divider()
         V2Row("تغيير كلمة المرور", mark = { V2Mark(icon = Icons.Default.Lock) }, onClick = actions.changePassword)
-        V2Divider()
-        V2Row("الرجوع للواجهة القديمة", "وترجع هنا تاني من «الواجهات 2» في القائمة", mark = { V2Mark(icon = Icons.Default.SwapHoriz) }, onClick = actions.leaveV2)
     }
     V2Group {
         V2Row("تسجيل الخروج", mark = { V2Mark(icon = Icons.AutoMirrored.Filled.Logout, late = true) }, onClick = { leaving = true })
@@ -830,6 +828,8 @@ private fun V2AccountRows(data: V2Data, actions: V2Actions) {
 @Composable
 private fun V2NoticeDialog(
     staff: List<StaffUserDto>,
+    committees: List<Committee>,
+    today: String,
     onLoadStaff: () -> Unit,
     onDismiss: () -> Unit,
     onSend: (String, String, Map<String, Any?>, Boolean, (Boolean) -> Unit) -> Unit
@@ -843,13 +843,17 @@ private fun V2NoticeDialog(
     var to by remember { mutableStateOf(NoticeTo.ALL) }
     var groups by remember { mutableStateOf(setOf<String>()) }
     var picked by remember { mutableStateOf(setOf<String>()) }
+    var committeeId by remember { mutableStateOf("") }
+    var committeeRoles by remember { mutableStateOf(setOf("owner", "observer", "ceremony_sheikh")) }
+    var accountRole by remember { mutableStateOf("exams_manager") }
+    var availableDate by remember { mutableStateOf(today) }
     var query by remember { mutableStateOf("") }
     var armed by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { if (staff.isEmpty()) onLoadStaff() }
     val matching = staff.filter { it.status == "approved" && (query.isBlank() || it.name.contains(query.trim()) || it.phone.contains(query.trim())) }.sortedBy { it.name }
     // The picked ones stay on top, and the list is cut at 40 rows: a dialog drawing hundreds of rows is slow; search narrows it.
     val people = (matching.filter { it.id in picked } + matching.filter { it.id !in picked }).take(40)
-    val audience = NoticeAudience.of(to, groups, picked)
+    val audience = NoticeAudience.of(to, groups, picked, committeeId, committeeRoles, accountRole, availableDate)
     val heading = NoticeAudience.heading(to, picked.size)
     // Asks the server who the choice reaches, a moment after the choice settles (not on every tap).
     LaunchedEffect(audience) {
@@ -881,6 +885,42 @@ private fun V2NoticeDialog(
                             V2Row(label, onClick = { groups = if (key in groups) groups - key else groups + key; armed = false }, selected = key in groups, multiple = true,
                                 mark = { Icon(if (key in groups) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked, null) })
                         }
+                    }
+                    NoticeTo.COMMITTEE -> {
+                        Text("اختر اللجنة:", style = V2Type.small, color = LocalV2.current.muted)
+                        V2Group {
+                            committees.sortedBy { it.committeeNumber }.forEachIndexed { i, c ->
+                                if (i > 0) V2Divider()
+                                V2Row("لجنة #${c.committeeNumber} — ${c.committeeName}", c.courseName.ifBlank { null },
+                                    onClick = { committeeId = c.id; armed = false }, selected = committeeId == c.id,
+                                    mark = { Icon(if (committeeId == c.id) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked, null) })
+                            }
+                        }
+                        Text("الأدوار داخل اللجنة:", style = V2Type.small, color = LocalV2.current.muted)
+                        V2Group {
+                            NoticeAudience.GROUPS.forEachIndexed { i, (key, label) ->
+                                if (i > 0) V2Divider()
+                                V2Row(label, onClick = { committeeRoles = if (key in committeeRoles) committeeRoles - key else committeeRoles + key; armed = false },
+                                    selected = key in committeeRoles, multiple = true,
+                                    mark = { Icon(if (key in committeeRoles) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked, null) })
+                            }
+                        }
+                    }
+                    NoticeTo.ACCOUNT_ROLE -> V2Group {
+                        NoticeAudience.ACCOUNT_ROLES.forEachIndexed { i, (key, label) ->
+                            if (i > 0) V2Divider()
+                            V2Row(label, onClick = { accountRole = key; armed = false }, selected = accountRole == key,
+                                mark = { Icon(if (accountRole == key) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked, null) })
+                        }
+                    }
+                    NoticeTo.AVAILABLE -> {
+                        OutlinedTextField(
+                            availableDate, { availableDate = it; armed = false },
+                            label = { Text("التاريخ (YYYY-MM-DD)") },
+                            supportingText = { Text("يصل لمن ليس لديه مهمة أو تكليف في هذا اليوم") },
+                            singleLine = true, textStyle = V2Type.body, shape = RoundedCornerShape(16.dp),
+                            colors = v2FieldColors(), modifier = Modifier.fillMaxWidth()
+                        )
                     }
                     NoticeTo.PEOPLE -> {
                         V2SearchField(query, { query = it }, "الاسم أو رقم الموبايل")

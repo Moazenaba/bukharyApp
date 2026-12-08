@@ -30,4 +30,20 @@ class NoticeAudienceTest {
         assertEquals("إرسال تنبيه لشخص", NoticeAudience.heading(NoticeTo.PEOPLE, 1))
         assertEquals("إرسال تنبيه لأشخاص", NoticeAudience.heading(NoticeTo.PEOPLE, 3))
     }
+
+    @Test fun `committee, accountRole, and available modes build matching server payloads`() {
+        assertNull(NoticeAudience.of(NoticeTo.COMMITTEE, emptySet(), emptySet(), "", emptySet(), "", ""))
+        assertEquals(
+            mapOf("kind" to "committee", "committeeId" to "c1", "committeeRoles" to listOf("observer", "owner")),
+            NoticeAudience.of(NoticeTo.COMMITTEE, emptySet(), emptySet(), "c1", setOf("owner", "observer"), "", "")
+        )
+        assertEquals(
+            mapOf("kind" to "accountRole", "accountRole" to "exams_manager"),
+            NoticeAudience.of(NoticeTo.ACCOUNT_ROLE, emptySet(), emptySet(), "", emptySet(), "exams_manager", "")
+        )
+        assertEquals(
+            mapOf("kind" to "available", "date" to "2026-12-08"),
+            NoticeAudience.of(NoticeTo.AVAILABLE, emptySet(), emptySet(), "", emptySet(), "", "2026-12-08")
+        )
+    }
 }
