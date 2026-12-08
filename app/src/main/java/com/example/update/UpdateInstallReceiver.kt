@@ -27,7 +27,11 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                 }
             }
             PackageInstaller.STATUS_SUCCESS -> AppUpdater.cancelNotification(context)
-            else -> Log.w("AppUpdater", "Install failed ($status): ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
+            else -> {
+                val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
+                Log.w("AppUpdater", "Install failed ($status): $msg")
+                AppUpdater.onInstallFailed(status, msg)
+            }
         }
     }
 }
