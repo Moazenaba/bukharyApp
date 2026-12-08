@@ -90,6 +90,7 @@ import com.example.data.model.Exam
 import com.example.data.model.NotificationItem
 import com.example.data.model.ScheduleTask
 import com.example.data.remote.AssignableUserDto
+import com.example.data.remote.PermissionProfileDto
 import com.example.data.remote.Permissions
 import com.example.data.remote.StaffUserDto
 import com.example.domain.NextStep
@@ -113,7 +114,8 @@ data class V2Data(
     val isOnline: Boolean,
     val today: String,
     /** The chosen colour theme (V2Themes key, or "auto"). */
-    val themeKey: String = "auto"
+    val themeKey: String = "auto",
+    val profiles: List<PermissionProfileDto> = emptyList()
 )
 
 /** Everything the new screens can do; each goes through the same view model calls the classic app uses. */
@@ -142,7 +144,14 @@ class V2Actions(
     /** Completes ([done] true) or reopens one stage of a committee; the server checks order and rights. */
     val setStage: (Committee, stageKey: String, done: Boolean) -> Unit = { _, _, _ -> },
     val selectCourse: (String?) -> Unit,
-    val v2Theme: (String) -> Unit = {}
+    val v2Theme: (String) -> Unit = {},
+    /** Saves changes to an existing user or creates a new one (roles, permissions, scopes, profiles). */
+    val saveUser: (body: Map<String, Any?>, successMsg: String, done: (Boolean) -> Unit) -> Unit = { _, _, d -> d(false) },
+    val deleteUser: (StaffUserDto) -> Unit = {},
+    val saveProfile: (PermissionProfileDto, done: (Boolean) -> Unit) -> Unit = { _, d -> d(false) },
+    val deleteProfile: (PermissionProfileDto) -> Unit = {},
+    /** Approves a join request with full role, permissions/profile, and committee/exam scopes. */
+    val approveWithAccess: (StaffUserDto, access: Map<String, Any?>) -> Unit = { _, _ -> }
 )
 
 /** Pages that open on top of a tab (with a back arrow). */

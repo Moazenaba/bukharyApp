@@ -3,7 +3,9 @@ package com.example.ui.v2
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Settings
 import com.example.ui.components.UiMessages
 import kotlinx.coroutines.delay
@@ -492,6 +494,15 @@ fun V2PeopleScreen(data: V2Data, actions: V2Actions, tools: Set<V2Tool>) {
     var rejecting by remember { mutableStateOf<StaffUserDto?>(null) }
     var approving by remember { mutableStateOf<StaffUserDto?>(null) }
     var approvingId by remember { mutableStateOf<String?>(null) }
+    var editingUser by remember { mutableStateOf<StaffUserDto?>(null) }
+    var creatingUser by remember { mutableStateOf(false) }
+    var showRolesAndProfiles by remember { mutableStateOf(false) }
+    val canManage = Permissions.can("users.manage")
+    val canGrant = Permissions.can("users.grant")
+    val canDelete = Permissions.can("users.delete")
+    val canReadProfiles = Permissions.can("profiles.read")
+    val canWriteProfiles = Permissions.can("profiles.write")
+    val isSuperAdmin = Permissions.role == "super_admin"
     // Oldest first: the one waiting longest is the one to answer first.
     val requests = data.staff.filter { it.status == "pending" && it.role != "super_admin" }.sortedBy { it.createdAt }
     // Everyone the server sends, except people still waiting (they are above): approved, and also those who were declined or paused.
@@ -532,6 +543,29 @@ fun V2PeopleScreen(data: V2Data, actions: V2Actions, tools: Set<V2Tool>) {
         item(key = "search") {
             V2SearchField(query, { query = it }, "الاسم أو رقم الموبايل")
         }
+        if (canManage || canGrant || canReadProfiles) {
+            item(key = "roles-tools") {
+                V2Group {
+                    if (canManage) {
+                        V2Row(
+                            title = "إضافة مستخدم مباشر",
+                            subtitle = "إنشاء حساب وتحديد دوره وصلاحياته ولجانه",
+                            mark = { V2Mark(icon = Icons.Default.PersonAdd) },
+                            onClick = { creatingUser = true }
+                        )
+                    }
+                    if (canManage && (canGrant || canReadProfiles)) V2Divider()
+                    if (canGrant || canReadProfiles) {
+                        V2Row(
+                            title = "أدوار وقوالب الصلاحيات",
+                            subtitle = if (data.profiles.isNotEmpty()) "${data.profiles.size} قالب صلاحيات · دليل الأدوار الخمسة" else "دليل الأدوار والصلاحيات وإدارة القوالب",
+                            mark = { V2Mark(icon = Icons.Default.AdminPanelSettings) },
+                            onClick = { showRolesAndProfiles = true }
+                        )
+                    }
+                }
+            }
+        }
         item(key = "users-title") { V2Section(if (data.staffLoading && data.staff.isEmpty()) "جارٍ التحميل…" else if (approved.isEmpty()) "المستخدمون" else "المستخدمون (${approved.size})") }
         if (approved.isEmpty() && !data.staffLoading) item(key = "users-empty") {
             V2Empty(if (query.isBlank()) "لا يوجد مستخدمون بعد" else "لا يوجد نتيجة للبحث", if (query.isBlank()) "أول من يُقبل سيظهر هنا." else "جرّب جزءاً من الاسم أو آخر أرقام الهاتف.")
@@ -539,23 +573,53 @@ fun V2PeopleScreen(data: V2Data, actions: V2Actions, tools: Set<V2Tool>) {
         run {
             v2Rows(approved, key = { "u-${it.id}" }) { u ->
                     val committees = if (u.allCommitteesAllowed) "كل اللجان" else if (u.assignedCommitteeIds.isEmpty()) "بدون لجان" else v2Count(u.assignedCommitteeIds.size, "لجنة واحدة", "لجنتين", "لجان", "لجنة")
+                    val permsNote = if (u.permissions.isNotEmpty()) "${u.permissions.size} صلاحية" else null
+                    val canEditThisUser = (canManage || canGrant) && (isSuperAdmin || u.role != "super_admin")
                     V2Row(
                         title = u.name,
-                        subtitle = listOfNotNull(roleName(u.role), committees, if (u.status == "approved") null else "غير مفعّل").joinToString(" · "),
+                        subtitle = listOfNotNull(roleName(u.role), committees, permsNote, if (u.status == "approved") null else "غير مفعّل").joinToString(" · "),
                         mark = { V2Avatar(u.name) },
-                        trailing = { if (u.phone.isNotBlank()) V2CallButton(u.name) { V2Intents.call(context, u.phone) } }
+                        trailing = { if (u.phone.isNotBlank()) V2CallButton(u.name) { V2Intents.call(context, u.phone) } },
+                        onClick = if (canEditThisUser) ({ editingUser = u }) else null,
+                        actionLabel = "تعديل الدور والصلاحيات"
                     )
-            }
-        }
-        item(key = "note") {
-            V2Group {
-                V2Row("تعديل الأدوار والصلاحيات", "بيفتح في الواجهة القديمة", mark = { V2Mark(icon = Icons.Default.Settings) }, onClick = actions.leaveV2, actionLabel = "فتح الواجهة القديمة")
             }
         }
     }
     // After approving, the button shows a spinner until the person leaves the list (or a few seconds pass).
     LaunchedEffect(approvingId) { if (approvingId != null) { delay(8000); approvingId = null } }
-    approving?.let { u -> V2ApproveDialog(u, data, onDismiss = { approving = null }) { role, ids -> actions.approve(u, role, ids); approvingId = u.id; approving = null } }
+    approving?.let { u ->
+        V2ApproveAccessDialog(
+            u = u,
+            data = data,
+            onDismiss = { approving = null },
+            onApprove = { access ->
+                actions.approveWithAccess(u, access)
+                approvingId = u.id
+                approving = null
+            }
+        )
+    }
+    if (creatingUser || editingUser != null) {
+        V2UserAccessDialog(
+            user = editingUser,
+            data = data,
+            canGrant = canGrant,
+            canDelete = canDelete,
+            onDismiss = { creatingUser = false; editingUser = null },
+            onSave = { body, msg, done -> actions.saveUser(body, msg, done) },
+            onDelete = { u -> actions.deleteUser(u) }
+        )
+    }
+    if (showRolesAndProfiles) {
+        V2RolesAndProfilesDialog(
+            data = data,
+            canWriteProfiles = canWriteProfiles,
+            onDismiss = { showRolesAndProfiles = false },
+            onSaveProfile = { prof, done -> actions.saveProfile(prof, done) },
+            onDeleteProfile = { prof -> actions.deleteProfile(prof) }
+        )
+    }
     rejecting?.let { u ->
         AlertDialog(
             onDismissRequest = { rejecting = null },
@@ -1070,43 +1134,6 @@ internal fun v2FeedTitle(f: com.example.domain.FeedItem, c: com.example.data.mod
         // The row's mark already says which committee; a task title ending «لجنة 12» doesn't say it again.
         FeedKind.TASK -> f.title.replace(Regex("\\s*[-–:]?\\s*لجنة\\s*#?\\d+\\s*$"), "").ifBlank { f.title }
     }
-}
-
-/**
- * Approving a join request says what the person will be: a role (when the admin may grant one) and their
- * committees, or all of them. Nobody is approved with nothing to do.
- */
-@Composable
-private fun V2ApproveDialog(u: StaffUserDto, data: V2Data, onDismiss: () -> Unit, onApprove: (role: String, committeeIds: List<String>?) -> Unit) {
-    val canGrant = Permissions.can("users.grant")
-    var role by remember { mutableStateOf(if (u.role == "committee_head" && canGrant) "committee_head" else "sheikh") }
-    var all by remember { mutableStateOf(false) }
-    var picked by remember { mutableStateOf(setOf<String>()) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("قبول ${u.name}", style = V2Type.heading) },
-        text = {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (canGrant) item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        V2Chip("شيخ", role == "sheikh") { role = "sheikh" }
-                        V2Chip("شيخ لجنة", role == "committee_head") { role = "committee_head" }
-                    }
-                }
-                item { V2Row("كل اللجان", "يشوف كل لجان الدورة", onClick = { all = !all }, selected = all, multiple = true) }
-                if (!all) items(data.committees.sortedBy { it.committeeNumber }, key = { it.id }) { c ->
-                    val on = c.id in picked
-                    V2Row("لجنة ${c.committeeNumber}", c.committeeName, onClick = { picked = if (on) picked - c.id else picked + c.id }, selected = on, multiple = true)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = all || picked.isNotEmpty(), onClick = { onApprove(role, if (all) null else picked.toList()) }) {
-                Text("قبول", style = V2Type.bodyStrong)
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("رجوع", style = V2Type.body) } }
-    )
 }
 
 /** A round phone button for a person's row (the row itself never dials). */

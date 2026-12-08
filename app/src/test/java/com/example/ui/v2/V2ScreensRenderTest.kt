@@ -201,4 +201,28 @@ class V2ScreensRenderTest {
 
     @Test fun `super admin, dark theme`() =
         run(UserRole.SUPER_ADMIN, listOf(V2Themes.NIGHT), listOf("لوحة", "اللجان", "الناس", "المزيد"), listOf("لوحة"))
+
+    @Test fun `admin people screen opens roles and profiles natively in V2`() {
+        grant(UserRole.ADMIN)
+        compose.setContent {
+            V2Theme(theme = V2Themes.SAND) {
+                V2Shell(
+                    data = data(UserRole.ADMIN, V2Themes.SAND),
+                    actions = noop,
+                    selectedCommitteeId = null,
+                    onOpenCommittee = {},
+                    onCloseCommittee = {},
+                    legacyForm = { _, _, _ -> }
+                )
+            }
+        }
+        tab("الناس")[0].performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("إضافة مستخدم مباشر").assertExists()
+        compose.onNodeWithText("أدوار وقوالب الصلاحيات").assertExists()
+        assertFingerSized("people roles rows")
+        compose.onNodeWithText("أدوار وقوالب الصلاحيات").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("دليل الأدوار").assertExists()
+    }
 }
