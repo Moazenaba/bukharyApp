@@ -442,6 +442,7 @@ class MainActivity : ComponentActivity() {
                         else -> if (useV2 && currentUser != null) {
                             val staffNow by viewModel.staffUsers.collectAsStateWithLifecycle()
                             val staffBusy by viewModel.staffLoading.collectAsStateWithLifecycle()
+                            val profilesNow by viewModel.profiles.collectAsStateWithLifecycle()
                             com.example.ui.v2.V2Theme(theme = v2Spec) {
                                 com.example.ui.v2.V2Shell(
                                     data = com.example.ui.v2.V2Data(
@@ -457,7 +458,8 @@ class MainActivity : ComponentActivity() {
                                         selectedCourseId = selectedCourseId ?: defaultCourse?.id,
                                         isOnline = isNetworkAvailable && lastSyncOk,
                                         today = com.example.ui.components.Dates.today(),
-                                        themeKey = v2Theme.value
+                                        themeKey = v2Theme.value,
+                                        profiles = profilesNow
                                     ),
                                     actions = com.example.ui.v2.V2Actions(
                                         oneTap = { c, step ->
@@ -508,6 +510,20 @@ class MainActivity : ComponentActivity() {
                                         v2Theme = { key ->
                                             v2Theme.value = key
                                             uiPrefs.edit().putString("v2_theme", key).apply()
+                                        },
+                                        saveUser = { body, msg, done -> viewModel.saveStaffUser(body, msg, done) },
+                                        deleteUser = { u -> viewModel.deleteStaffUser(u) },
+                                        saveProfile = { p, done -> viewModel.saveProfile(p, done) },
+                                        deleteProfile = { p -> viewModel.deleteProfile(p) },
+                                        approveWithAccess = { u, access ->
+                                            viewModel.saveStaffUser(
+                                                mapOf(
+                                                    "id" to u.id, "name" to u.name, "phone" to u.phone,
+                                                    "email" to u.email.ifBlank { null }, "expectedUpdatedAt" to u.updatedAt,
+                                                    "status" to "approved"
+                                                ) + access,
+                                                "تم اعتماد حساب ${u.name} ✓"
+                                            ) { }
                                         }
                                     ),
                                     selectedCommitteeId = selectedCommitteeId,
