@@ -247,4 +247,27 @@ class V2ScreensRenderTest {
         compose.waitForIdle()
         compose.onAllNodesWithText("إضافة امتحان").fetchSemanticsNodes().let { assertTrue(it.isEmpty()) }
     }
+
+    @Test fun `add committee button and top update check appear in V2`() {
+        grant(UserRole.ADMIN)
+        compose.setContent {
+            V2Theme(theme = V2Themes.SAND) {
+                V2Shell(
+                    data = data(UserRole.ADMIN, V2Themes.SAND),
+                    actions = noop,
+                    selectedCommitteeId = null,
+                    onOpenCommittee = {},
+                    onCloseCommittee = {},
+                    legacyForm = { _, _, _ -> }
+                )
+            }
+        }
+        tab("اللجان")[0].performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("إضافة لجنة جديدة").assertExists()
+        assertFingerSized("committees add button")
+        tab("المزيد")[0].performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithText("فحص التحديثات", substring = true).fetchSemanticsNodes().let { assertTrue(it.isNotEmpty()) }
+    }
 }
