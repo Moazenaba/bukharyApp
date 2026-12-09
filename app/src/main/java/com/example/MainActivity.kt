@@ -459,7 +459,8 @@ class MainActivity : ComponentActivity() {
                                         isOnline = isNetworkAvailable && lastSyncOk,
                                         today = com.example.ui.components.Dates.today(),
                                         themeKey = v2Theme.value,
-                                        profiles = profilesNow
+                                        profiles = profilesNow,
+                                        allCommittees = allCommittees
                                     ),
                                     actions = com.example.ui.v2.V2Actions(
                                         oneTap = { c, step ->
@@ -518,7 +519,9 @@ class MainActivity : ComponentActivity() {
                                                 "تم اعتماد حساب ${u.name} ✓"
                                             ) { }
                                         },
-                                        saveExam = { exam, pdf -> viewModel.saveExamWithFile(exam, pdf) }
+                                        saveExam = { exam, pdf -> viewModel.saveExamWithFile(exam, pdf) },
+                                        saveCommittee = { c -> viewModel.saveCommittee(c) },
+                                        saveCourse = { course -> viewModel.saveCourse(course) }
                                     ),
                                     selectedCommitteeId = selectedCommitteeId,
                                     onOpenCommittee = { viewModel.openCommitteeDetail(it) },

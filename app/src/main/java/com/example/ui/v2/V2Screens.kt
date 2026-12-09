@@ -387,8 +387,10 @@ fun V2BoardScreen(data: V2Data, onOpen: (String) -> Unit, onShow: (V2Filter) -> 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun V2CommitteeListScreen(data: V2Data, onOpen: (String) -> Unit, filter: V2Filter, onFilter: (V2Filter) -> Unit, mineOnly: Boolean) {
+fun V2CommitteeListScreen(data: V2Data, actions: V2Actions, onOpen: (String) -> Unit, filter: V2Filter, onFilter: (V2Filter) -> Unit, mineOnly: Boolean) {
     var query by rememberSaveable { mutableStateOf("") }
+    var addingCommittee by remember { mutableStateOf(false) }
+    val canCreate = !mineOnly && Permissions.can("committees.create")
     val late = remember(data.committees, data.tasks, data.today) { lateIds(data) }
     val base = data.committees
     val shown = remember(base, query, filter, late, mineOnly, data.today) { base.filter { c ->
@@ -403,6 +405,17 @@ fun V2CommitteeListScreen(data: V2Data, onOpen: (String) -> Unit, filter: V2Filt
         else compareByDescending<Committee> { it.id in late }.thenBy { it.committeeNumber }
     ) }
     V2Scroll {
+        if (canCreate) {
+            item(key = "add-committee") {
+                V2Button(
+                    text = "إضافة لجنة جديدة",
+                    onClick = { addingCommittee = true },
+                    kind = V2ButtonKind.CTA,
+                    icon = Icons.Default.Add,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
         // Search and filters show for a long list — and always while a filter is on, so it can be seen and cleared.
         if (base.size > 6 || filter != V2Filter.ALL) {
             item(key = "search") {
@@ -427,6 +440,18 @@ fun V2CommitteeListScreen(data: V2Data, onOpen: (String) -> Unit, filter: V2Filt
                 if (base.isEmpty()) "أول ما تتسند لك لجنة هيوصلك إشعار وتظهر هنا." else "جرّب رقم اللجنة أو امسح التصفية."
             )
         } else v2Rows(shown, key = { "c-${it.id}" }) { c -> V2CommitteeRow(c, late[c.id], { onOpen(c.id) }, today = data.today) }
+    }
+    if (addingCommittee) {
+        com.example.ui.screens.committees.AddCommitteeDialog(
+            activeCourses = data.courses,
+            allCommittees = data.allCommittees,
+            onDismiss = { addingCommittee = false },
+            onSave = { c ->
+                actions.saveCommittee(c)
+                addingCommittee = false
+            },
+            onCreateCourse = { course -> actions.saveCourse(course) }
+        )
     }
 }
 
@@ -646,13 +671,46 @@ fun roleName(role: String) = when (role) { "super_admin" -> "مشرف عام"; "
 
 @Composable
 fun V2MoreScreen(data: V2Data, actions: V2Actions, tools: Set<V2Tool>, onPage: (V2Page) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var sending by remember { mutableStateOf(false) }
     var showingSent by remember { mutableStateOf(false) }
     var choosingCourse by remember { mutableStateOf(false) }
+    var checkingUpdate by remember { mutableStateOf(false) }
+    val updateReport by AppUpdater.report.collectAsState()
     val unread = data.notifications.count { !it.read }
     val todays = data.tasks.count { it.date.take(10) == data.today && !it.completed }
     val course = data.courses.firstOrNull { it.id == data.selectedCourseId } ?: data.courses.firstOrNull { it.isDefault }
     V2Scroll {
+        item(key = "update-top") {
+            val r = updateReport
+            val updateSubtitle = if (checkingUpdate) "جارٍ فحص التحديثات…"
+            else r?.let { UpdateText.title(it) } ?: "اضغط هنا لفحص لو في تحديث جديد"
+            V2Group {
+                V2Row(
+                    title = "فحص التحديثات (${BuildConfig.VERSION_NAME})",
+                    subtitle = updateSubtitle,
+                    mark = { V2Mark(icon = Icons.Default.SystemUpdate, late = r != null && !UpdateText.actionable(r.status) && r.status != UpdateStatus.UP_TO_DATE) },
+                    trailing = {
+                        if (checkingUpdate) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = LocalV2.current.muted)
+                        else if (r?.status == UpdateStatus.READY) V2Tag("تحديث", V2Tone.ACT)
+                        else if (r?.status == UpdateStatus.UP_TO_DATE) V2Tag("محدّث", V2Tone.DONE)
+                    },
+                    onClick = {
+                        if (!checkingUpdate) {
+                            when (r?.status) {
+                                UpdateStatus.READY -> scope.launch { checkingUpdate = true; AppUpdater.updateNow(context); checkingUpdate = false }
+                                UpdateStatus.NEEDS_PERMISSION -> runCatching { context.startActivity(AppUpdater.permissionSettingsIntent(context)) }
+                                UpdateStatus.WRONG_SIGNATURE -> runCatching {
+                                    context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(r.apkUrl)))
+                                }
+                                else -> scope.launch { checkingUpdate = true; AppUpdater.check(context); checkingUpdate = false }
+                            }
+                        }
+                    }
+                )
+            }
+        }
         item(key = "work") {
             V2Group {
                 V2Row("الإشعارات", if (unread > 0) v2Count(unread, "إشعار جديد", "إشعارين جداد", "إشعارات جديدة", "إشعار جديد") else "لا جديد", mark = { V2Mark(icon = Icons.Default.Notifications) }, onClick = { onPage(V2Page.INBOX) })

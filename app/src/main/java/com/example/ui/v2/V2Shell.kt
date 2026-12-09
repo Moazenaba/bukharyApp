@@ -115,7 +115,8 @@ data class V2Data(
     val today: String,
     /** The chosen colour theme (V2Themes key, or "auto"). */
     val themeKey: String = "auto",
-    val profiles: List<PermissionProfileDto> = emptyList()
+    val profiles: List<PermissionProfileDto> = emptyList(),
+    val allCommittees: List<Committee> = committees
 )
 
 /** Everything the new screens can do; each goes through the same view model calls the classic app uses. */
@@ -152,7 +153,9 @@ class V2Actions(
     val deleteProfile: (PermissionProfileDto) -> Unit = {},
     /** Approves a join request with full role, permissions/profile, and committee/exam scopes. */
     val approveWithAccess: (StaffUserDto, access: Map<String, Any?>) -> Unit = { _, _ -> },
-    val saveExam: (Exam, android.net.Uri?) -> Unit = { _, _ -> }
+    val saveExam: (Exam, android.net.Uri?) -> Unit = { _, _ -> },
+    val saveCommittee: (Committee) -> Unit = {},
+    val saveCourse: (Course) -> Unit = {}
 )
 
 /** Pages that open on top of a tab (with a back arrow). */
@@ -273,12 +276,12 @@ fun V2Shell(
                     pg == V2Page.DATABASE -> databasePage()
                     else -> when (t) {
                         V2Tab.NOW -> V2NowScreen(data, actions, onOpenCommittee)
-                        V2Tab.MINE -> V2CommitteeListScreen(data, onOpenCommittee, filter, { filter = it }, mineOnly = true)
+                        V2Tab.MINE -> V2CommitteeListScreen(data, actions, onOpenCommittee, filter, { filter = it }, mineOnly = true)
                         V2Tab.CEREMONIES -> V2CeremoniesScreen(data, onOpenCommittee)
                         V2Tab.TEAM -> V2TeamScreen(data, actions, onOpenCommittee)
                         V2Tab.ME -> V2MoreScreen(data, actions, tools, onPage = { page = it })
                         V2Tab.BOARD -> V2BoardScreen(data, onOpenCommittee, onShow = { f -> filter = f; tab = V2Tab.COMMITTEES }, onPeople = { tab = V2Tab.PEOPLE })
-                        V2Tab.COMMITTEES -> V2CommitteeListScreen(data, onOpenCommittee, filter, { filter = it }, mineOnly = false)
+                        V2Tab.COMMITTEES -> V2CommitteeListScreen(data, actions, onOpenCommittee, filter, { filter = it }, mineOnly = false)
                         V2Tab.PEOPLE -> V2PeopleScreen(data, actions, tools)
                         V2Tab.MORE -> V2MoreScreen(data, actions, tools, onPage = { page = it })
                     }
