@@ -76,7 +76,7 @@ class OverdueTest {
 
     @Test
     fun aFinishedCommitteeIsNeverLateMostLateFirst() {
-        val list = late(listOf(c("c1", 9, "2026-01-01"), c("c2", 2, "2026-11-09"), c("c3", 2, "2026-10-01")))
+        val list = late(listOf(c("c1", 10, "2026-01-01"), c("c2", 2, "2026-11-09"), c("c3", 2, "2026-10-01")))
         assertEquals(listOf("c3", "c2"), list.map { it.committee.id })
     }
 }

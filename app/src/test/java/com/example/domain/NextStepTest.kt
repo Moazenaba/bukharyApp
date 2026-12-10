@@ -74,7 +74,7 @@ class NextStepTest {
         assertEquals(StepKind.DONE, step.kind)
         assertNull(step.right)
         assertFalse(step.canDo)
-        assertEquals(9, step.done)
+        assertEquals(10, step.done)
     }
 
     @Test
