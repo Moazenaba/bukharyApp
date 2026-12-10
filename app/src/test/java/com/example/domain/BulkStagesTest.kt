@@ -17,7 +17,7 @@ class BulkStagesTest {
     }
 
     @Test
-    fun `each committee gets the stage it is at; finished ones and ones without the right are left out`() {
+    fun `each committee gets the stage it is at, finished ones and ones without the right are left out`() {
         val plan = BulkStages.plan(listOf(committee("a", 0), committee("b", 3), committee("done", STAGE_ORDER.size), committee("no", 5))) { key, id -> id != "no" }
         assertEquals(listOf("a" to STAGE_ORDER[0], "b" to STAGE_ORDER[3]), plan.map { it.first.id to it.second })
     }
