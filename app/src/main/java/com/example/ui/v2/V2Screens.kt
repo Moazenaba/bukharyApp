@@ -542,6 +542,16 @@ fun V2PeopleScreen(data: V2Data, actions: V2Actions, tools: Set<V2Tool>) {
     val canReadProfiles = Permissions.can("profiles.read")
     val canWriteProfiles = Permissions.can("profiles.write")
     val isSuperAdmin = Permissions.role == "super_admin"
+    // Last seen, version and notifications per person, refreshed every 30 seconds while this list is open.
+    val canPresence = Permissions.can("people.presence")
+    var presence by remember { mutableStateOf<Map<String, com.example.data.remote.OnlineApi.Presence>>(emptyMap()) }
+    var presenceOf by remember { mutableStateOf<StaffUserDto?>(null) }
+    LaunchedEffect(canPresence) {
+        while (canPresence) {
+            runCatching { com.example.data.remote.OnlineApi.presence() }.getOrNull()?.let { presence = it }
+            delay(30_000)
+        }
+    }
     // Oldest first: the one waiting longest is the one to answer first.
     val requests = data.staff.filter { it.status == "pending" && it.role != "super_admin" }.sortedBy { it.createdAt }
     // Everyone the server sends, except people still waiting (they are above): approved, and also those who were declined or paused.
@@ -616,9 +626,17 @@ fun V2PeopleScreen(data: V2Data, actions: V2Actions, tools: Set<V2Tool>) {
                     val canEditThisUser = (canManage || canGrant) && (isSuperAdmin || u.role != "super_admin")
                     V2Row(
                         title = u.name,
-                        subtitle = listOfNotNull(roleName(u.role), committees, permsNote, if (u.status == "approved") null else "غير مفعّل").joinToString(" · "),
+                        subtitle = listOfNotNull(
+                            roleName(u.role), committees, permsNote, if (u.status == "approved") null else "غير مفعّل",
+                            if (canPresence) presenceLine(presence[u.id]) else null
+                        ).joinToString(" · "),
                         mark = { V2Avatar(u.name) },
-                        trailing = { if (u.phone.isNotBlank()) V2CallButton(u.name) { V2Intents.call(context, u.phone) } },
+                        trailing = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (canPresence) V2PresenceDot(presence[u.id], u.name) { presenceOf = u }
+                                if (u.phone.isNotBlank()) V2CallButton(u.name) { V2Intents.call(context, u.phone) }
+                            }
+                        },
                         onClick = if (canEditThisUser) ({ editingUser = u }) else null,
                         actionLabel = "تعديل الدور والصلاحيات"
                     )
@@ -650,6 +668,7 @@ fun V2PeopleScreen(data: V2Data, actions: V2Actions, tools: Set<V2Tool>) {
             onDelete = { u -> actions.deleteUser(u) }
         )
     }
+    presenceOf?.let { u -> V2PresenceDialog(u.name, u.id, presence[u.id]) { presenceOf = null } }
     if (showRolesAndProfiles) {
         V2RolesGuideDialog(onDismiss = { showRolesAndProfiles = false })
     }

@@ -131,6 +131,38 @@ object OnlineApi {
     /** The server's data fingerprint, whole and per list ([parts] is null on an older server). */
     data class SyncState(val version: String?, val parts: Map<String, String>?)
 
+    // ------------------------------------------------- the apps' health (server/routes/monitor.ts)
+
+    /** One person's app as last seen by the server. Times are ISO strings. */
+    data class Presence(
+        val userId: String,
+        val lastSeenAt: String?,
+        val platform: String?,
+        val appVersion: String?,
+        val notificationsEnabled: Boolean?,
+        val hasDevice: Boolean,
+        val testSentAt: String?,
+        val testAckAt: String?
+    )
+
+    /** Everyone's presence (admins and the exams manager). */
+    suspend fun presence(): Map<String, Presence> {
+        val raw = parse(call("GET", "api/monitor/presence"))["presence"] as? List<*> ?: return emptyMap()
+        return raw.mapNotNull { it as? Map<*, *> }.mapNotNull { m ->
+            val id = m["userId"] as? String ?: return@mapNotNull null
+            id to Presence(
+                id, m["lastSeenAt"] as? String, m["platform"] as? String, m["appVersion"] as? String,
+                m["notificationsEnabled"] as? Boolean, m["hasDevice"] == true, m["testSentAt"] as? String, m["testAckAt"] as? String
+            )
+        }.toMap()
+    }
+
+    /** Sends a test notification; the phone answers when it arrives. Returns (sent, why not). */
+    suspend fun testPush(userId: String): Pair<Boolean, String?> {
+        val m = parse(call("POST", "api/monitor/test-push/${enc(userId)}"))
+        return (m["sent"] == true) to (m["reason"] as? String)
+    }
+
     /** GET /api/sync/state: a few hundred bytes; null when the server could not be reached. */
     suspend fun syncState(): SyncState? = runCatching {
         val map = mapAdapter.fromJson(call("GET", "api/sync/state"))

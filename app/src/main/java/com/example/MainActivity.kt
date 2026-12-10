@@ -116,6 +116,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        // The status dot: a tiny ping every 15 seconds while the app is on screen (nothing in the background).
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                com.example.monitor.ClientInfo.refresh(this@MainActivity)
+                while (true) {
+                    viewModel.ping()
+                    kotlinx.coroutines.delay(15_000)
+                }
+            }
+        }
 
         // The look is decided before the first frame, so a dark phone never flashes the light screens.
         val uiPrefs = getSharedPreferences("bukhari_ui", MODE_PRIVATE)
@@ -460,7 +470,10 @@ class MainActivity : ComponentActivity() {
                                         today = com.example.ui.components.Dates.today(),
                                         themeKey = v2Theme.value,
                                         profiles = profilesNow,
-                                        allCommittees = allCommittees
+                                        allCommittees = allCommittees,
+                                        health = viewModel.health.collectAsStateWithLifecycle().value,
+                                        lastContactAt = viewModel.lastContactAt.collectAsStateWithLifecycle().value,
+                                        unsent = unsentCount
                                     ),
                                     actions = com.example.ui.v2.V2Actions(
                                         oneTap = { c, step ->

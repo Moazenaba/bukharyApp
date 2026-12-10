@@ -64,7 +64,10 @@ object ApiClient {
 
     /** Lets the server tell an outdated app to update before it sends writes it would refuse. */
     private val versionInterceptor = Interceptor { chain ->
-        chain.proceed(chain.request().newBuilder().header("X-App-Version-Code", BuildConfig.VERSION_CODE.toString()).build())
+        val b = chain.request().newBuilder().header("X-App-Version-Code", BuildConfig.VERSION_CODE.toString())
+        // Who this app is (version, phone, notifications on or off): the administration sees it per person.
+        com.example.monitor.ClientInfo.headers().forEach { (k, v) -> b.header(k, v) }
+        chain.proceed(b.build())
     }
 
     /** Calls that must never trigger a token refresh: they are themselves the session calls. */
@@ -147,10 +150,22 @@ object ApiClient {
         okHttpClient.newCall(request).execute().use { res ->
             val text = res.body?.string()
             if (res.isSuccessful) SendResult(res.code, null, text)
-            else SendResult(res.code, serverMessage(text), null, serverCode(text), text)
+            else SendResult(res.code, serverMessage(text), null, serverCode(text), text).also { reportFailure(method, path, it) }
         }
     } catch (e: Exception) {
         SendResult(null, null)
+    }
+
+    /** Server faults and edit conflicts go to the error log (a refusal or bad input is the person's, not a fault). */
+    private fun reportFailure(method: String, path: String, r: SendResult) {
+        val code = r.code ?: return
+        if (path.startsWith("api/monitor") || (code < 500 && code != 409)) return
+        com.example.monitor.AppLog.report(
+            if (code == 409) "warn" else "error",
+            if (code == 409) "conflict" else "api",
+            "HTTP $code $method ${path.substringBefore('?')}: ${r.message ?: ""}",
+            mapOf("status" to code, "code" to r.errorCode)
+        )
     }
 
     /** Uploads raw bytes (an exam PDF) with the session. Blocking; call off the main thread. */
