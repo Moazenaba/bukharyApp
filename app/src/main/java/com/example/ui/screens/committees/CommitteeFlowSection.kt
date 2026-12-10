@@ -172,11 +172,11 @@ fun CommitteeFlowSection(committee: Committee, fallback: (@Composable () -> Unit
                 }
             }
             if (at in 1 until FlowSteps.index("active")) {
-                Text("تنبيهات الأعضاء محبوسة حتى يفعّل مدير الحفلات والامتحانات اللجنة.", style = MaterialTheme.typography.bodySmall, color = tFg(TextMuted))
+                Text("تنبيهات الأعضاء محبوسة لحد ما اللجنة تتفعّل.", style = MaterialTheme.typography.bodySmall, color = tFg(TextMuted))
             }
             if (next != null) {
                 Text(
-                    if (canStep) "الخطوة التالية: ${next.label}" else "الخطوة التالية: ${next.label} (على ${if (next.by == "admin") "الإدارة" else "مدير الحفلات والامتحانات"})",
+                    "الخطوة التالية: ${next.label}",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface
                 )
             }
