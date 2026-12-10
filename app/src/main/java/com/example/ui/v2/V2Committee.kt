@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.HourglassEmpty
+import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.EditNote
@@ -71,12 +72,7 @@ private fun formTabFor(kind: StepKind): Int = when (kind) {
 
 private const val EDIT_TAB = 4
 
-/** The server action behind each stage (server/workflow.ts STAGE_ACTION). */
-private fun stageRight(stage: String): String = when (stage) {
-    "registration", "exam" -> "committees.reception"
-    "scoring", "aggregation", "review" -> "committees.scoring"
-    else -> "committees.finalize"
-}
+private fun stageRight(stage: String): String = com.example.domain.BulkStages.right(stage)
 
 private fun failure(e: Exception, fallback: String) = (e as? OnlineApi.ApiFailure)?.message ?: fallback
 
@@ -91,6 +87,8 @@ fun V2CommitteeScreen(c: Committee, data: V2Data, actions: V2Actions, tools: Set
     val step = NextStep.of(c) { a -> Permissions.canOn(a, c.id) }
     var confirm by remember { mutableStateOf(false) }
     val confirmed = rememberV2Confirm()
+    val undo = LocalV2Undo.current
+    var noticing by remember { mutableStateOf(false) }
     // An admin changes the committee's stage from here: tap the current stage to complete it, or the last done one to reopen it.
     var stageToChange by remember { mutableStateOf<String?>(null) }
     val head = Logistics.headOf(c)
@@ -248,6 +246,11 @@ fun V2CommitteeScreen(c: Committee, data: V2Data, actions: V2Actions, tools: Set
             }
         }
 
+        if (V2Tool.SEND_NOTICE in tools) {
+            item(key = "notice") {
+                V2Button("إرسال تنبيه لناس اللجنة", { noticing = true }, Modifier.fillMaxWidth(), kind = V2ButtonKind.SOLID, icon = Icons.Default.Campaign)
+            }
+        }
         if (Permissions.canOn("committees.update", c.id)) {
             item(key = "full") {
                 V2Button("تعديل بيانات اللجنة (الواجهة الكاملة)", { onLegacy(EDIT_TAB) }, Modifier.fillMaxWidth(), kind = V2ButtonKind.SOLID, icon = Icons.Default.EditNote)
@@ -255,12 +258,23 @@ fun V2CommitteeScreen(c: Committee, data: V2Data, actions: V2Actions, tools: Set
         }
     }
 
+    if (noticing) {
+        V2NoticeDialog(data.staff, data.committees, data.today, actions.loadStaff, onDismiss = { noticing = false }, forCommitteeId = c.id) { t, b, audience, urgent, done ->
+            actions.sendNoticeTo(t, b, audience, urgent) { ok -> done(ok); if (ok) noticing = false }
+        }
+    }
     if (confirm) {
         AlertDialog(
             onDismissRequest = { confirm = false },
             title = { Text(step.title, style = V2Type.heading) },
             text = { Text("لجنة ${c.committeeNumber}: تأكيد الخطوة؟", style = V2Type.body) },
-            confirmButton = { TextButton(onClick = { confirm = false; actions.oneTap(c, step); confirmed(); UiMessages.show("تم تسجيل: ${step.title}") }) { Text("تأكيد", style = V2Type.bodyStrong) } },
+            confirmButton = { TextButton(onClick = {
+                confirm = false; actions.oneTap(c, step); confirmed()
+                // A stage marked done by mistake can be taken back from the same message.
+                val key = step.stageKey
+                if (key != null && step.kind != StepKind.RECEIVE && step.kind != StepKind.EXAM_READY) undo.offer("تم تسجيل: ${step.title}") { actions.setStage(c, key, false) }
+                else UiMessages.show("تم تسجيل: ${step.title}")
+            }) { Text("تأكيد", style = V2Type.bodyStrong) } },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text("إلغاء", style = V2Type.body) } }
         )
     }

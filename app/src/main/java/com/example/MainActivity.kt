@@ -479,6 +479,7 @@ class MainActivity : ComponentActivity() {
                                         allCommittees = allCommittees,
                                         health = viewModel.health.collectAsStateWithLifecycle().value,
                                         lastContactAt = viewModel.lastContactAt.collectAsStateWithLifecycle().value,
+                                        loading = !viewModel.firstSyncOver.collectAsStateWithLifecycle().value,
                                         unsent = unsentCount
                                     ),
                                     actions = com.example.ui.v2.V2Actions(
