@@ -441,7 +441,7 @@ private fun V2HealthDot(health: com.example.monitor.Health, onClick: () -> Unit)
     }
     // The dot is small; the touch area around it is finger-sized.
     Box(
-        Modifier.size(28.dp).clip(CircleShape)
+        Modifier.size(48.dp).clip(CircleShape)
             .clickable(role = Role.Button, onClickLabel = "حالة الاتصال", onClick = onClick)
             .semantics { contentDescription = "حالة الاتصال: ${health.label}" },
         contentAlignment = Alignment.Center
