@@ -42,15 +42,15 @@ import com.example.ui.theme.StageColorMap
 import com.example.ui.theme.SurfacePure
 
 val OrderedStageKeys = listOf(
-    "registration" to "1. التسجيل والمناداة",
-    "exam" to "2. انعقاد الامتحان بالقاعة",
-    "scoring" to "3. تصحيح الأسئلة ورصد الدرجات",
-    "aggregation" to "4. تجميع ومطابقة الدرجات",
-    "review" to "5. المراجعة والتدقيق النهائي",
-    "sheet" to "6. تفريغ وكتابة الكشف المعتمد",
-    "accreditation" to "7. الاعتمادية وتوقيع المشرف",
-    "announcement" to "8. إعلان النتيجة للأوائل",
-    "ceremony" to "9. إقامة الحفل والتكريم وتوزيع الجوائز"
+    "registration" to "1. التسجيل",
+    "exam" to "2. الامتحان",
+    "scoring" to "3. التصحيح",
+    "aggregation" to "4. تجميع الدرجات",
+    "review" to "5. المراجعة",
+    "sheet" to "6. كتابة الكشف",
+    "accreditation" to "7. الاعتماد",
+    "announcement" to "8. إعلان النتيجة",
+    "ceremony" to "9. الحفل"
 )
 
 @Composable

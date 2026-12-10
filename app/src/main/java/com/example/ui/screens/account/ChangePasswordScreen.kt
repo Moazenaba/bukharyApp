@@ -27,9 +27,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 
 /** Same rule as the server (Web/server/routes/users.ts passwordSchema). */
+/** The server's own rule (server/routes/users.ts passwordSchema): a Latin or Arabic letter, and a Latin or Arabic digit. */
+internal val PASSWORD_LETTER = Regex("[A-Za-z\u0621-\u064A]")
+internal val PASSWORD_DIGIT = Regex("[0-9\u0660-\u0669\u06F0-\u06F9]")
+
 fun passwordProblem(password: String): String? = when {
     password.length < 8 -> "كلمة المرور يجب ألا تقل عن 8 أحرف"
-    !password.any { it.isLetter() } || !password.any { it.isDigit() } -> "كلمة المرور يجب أن تحتوي على حروف وأرقام"
+    !PASSWORD_LETTER.containsMatchIn(password) || !PASSWORD_DIGIT.containsMatchIn(password) -> "كلمة المرور يجب أن تحتوي على حروف وأرقام"
     else -> null
 }
 

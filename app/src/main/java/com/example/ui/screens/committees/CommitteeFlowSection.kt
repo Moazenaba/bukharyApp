@@ -139,7 +139,8 @@ fun CommitteeFlowSection(committee: Committee, fallback: (@Composable () -> Unit
     val isAdmin = Permissions.can("lifecycle.admin")
     val canStep = next != null && (if (next.by == "admin") isAdmin else Permissions.can("lifecycle.manager"))
     val full = viewer == "admin" || viewer == "manager"
-    val canStaff = full || (viewer == "owner" && d["ownerCanAssign"] == true)
+    // Staffing is the administration's (admin, super admin, exams manager): the server ignores an owner's old can_assign.
+    val canStaff = full
     val observersOpen = isAdmin || at >= FlowSteps.index("observers_open")
     val ceremonyOpen = isAdmin || at >= FlowSteps.index("accredited")
 

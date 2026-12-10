@@ -17,9 +17,10 @@ class JoinRequestValidationTest {
     }
 
     @Test
-    fun `Arabic-Indic digits do not count as the digit a password needs`() {
-        // The server only accepts 0-9 here, so the form must say so instead of failing later.
-        assertNotNull(passwordProblem("كلمةسر١٢"))
+    fun `Arabic-Indic digits count as the digit a password needs, as on the server`() {
+        // server/routes/users.ts passwordSchema accepts 0-9 and the Arabic digits.
+        assertNull(passwordProblem("كلمةسر١٢"))
+        assertNotNull(passwordProblem("كلمةسرفقط"))
     }
 
     @Test
