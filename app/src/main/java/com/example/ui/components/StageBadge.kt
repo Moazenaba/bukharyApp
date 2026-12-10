@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.EditNote
@@ -103,6 +104,7 @@ fun stageIcon(stageKey: String): ImageVector = when (stageKey) {
     "sheet" -> Icons.Filled.Description
     "accreditation" -> Icons.Filled.Verified
     "announcement" -> Icons.Filled.Campaign
+    "filling" -> Icons.Filled.Inventory2
     "ceremony" -> Icons.Filled.EmojiEvents
     else -> Icons.Filled.Circle
 }

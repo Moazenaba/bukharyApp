@@ -2,11 +2,11 @@ package com.example.domain
 
 import com.example.data.model.Committee
 
-/** The nine stages, in order (the same list as the app's stage stepper and the shared rules.json). */
+/** The ten stages, in order (the same list as the app's stage stepper and the shared rules.json). */
 val STAGE_ORDER: List<String> =
-    listOf("registration", "exam", "scoring", "aggregation", "review", "sheet", "accreditation", "announcement", "ceremony")
+    listOf("registration", "exam", "scoring", "aggregation", "review", "sheet", "accreditation", "announcement", "filling", "ceremony")
 
-enum class StepKind { RECEIVE, EXAM_READY, EXAM_HELD, SCORING, AGGREGATION, REVIEW, SHEET, ACCREDITATION, ANNOUNCEMENT, CEREMONY, DONE }
+enum class StepKind { RECEIVE, EXAM_READY, EXAM_HELD, SCORING, AGGREGATION, REVIEW, SHEET, ACCREDITATION, ANNOUNCEMENT, FILLING, CEREMONY, DONE }
 
 /** The server action that lets someone do a step (committee-scoped). */
 enum class StepRight(val action: String) {
@@ -59,6 +59,7 @@ data class NextStep(
                 "sheet" -> step(StepKind.SHEET, "sheet", "كتابة الكشف", "في انتظار كتابة الكشف", StepRight.FINALIZE, true)
                 "accreditation" -> step(StepKind.ACCREDITATION, "accreditation", "اعتماد الكشف", "في انتظار الاعتماد", StepRight.FINALIZE, true)
                 "announcement" -> step(StepKind.ANNOUNCEMENT, "announcement", "إعلان النتيجة", "في انتظار إعلان النتيجة", StepRight.FINALIZE, true)
+                "filling" -> step(StepKind.FILLING, "filling", "التعبئة", "في انتظار التعبئة", StepRight.FINALIZE, true)
                 else -> step(StepKind.CEREMONY, "ceremony", "الحفل والتكريم", "في انتظار إقامة الحفل", StepRight.FINALIZE, true)
             }
         }

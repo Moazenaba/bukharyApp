@@ -61,8 +61,8 @@ class V2ToolsTest {
     @Test fun `stage label and board groups follow the first stage not done`() {
         assertEquals("في انتظار الامتحان", V2Stages.label(committee(1, 0)))
         assertEquals("التصحيح", V2Stages.label(committee(2, 2)))
-        assertEquals("اكتملت", V2Stages.label(committee(3, 9)))
-        val counts = V2Stages.counts(listOf(committee(1, 0), committee(2, 1), committee(3, 3), committee(4, 8), committee(5, 9)))
+        assertEquals("اكتملت", V2Stages.label(committee(3, 10)))
+        val counts = V2Stages.counts(listOf(committee(1, 0), committee(2, 1), committee(3, 3), committee(4, 8), committee(5, 10)))
         assertEquals(2, counts[V2Stages.Group.EXAM])
         assertEquals(1, counts[V2Stages.Group.SCORING])
         assertEquals(1, counts[V2Stages.Group.CEREMONY])

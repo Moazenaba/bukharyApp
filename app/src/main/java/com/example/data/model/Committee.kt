@@ -21,6 +21,8 @@ data class StagesMap(
     val sheet: StageItem = StageItem(),
     val accreditation: StageItem = StageItem(),
     val announcement: StageItem = StageItem(),
+    /** «تمت التعبئة»: after the announcement, before the ceremony. */
+    val filling: StageItem = StageItem(),
     val ceremony: StageItem = StageItem()
 ) {
     fun getStage(key: String): StageItem {
@@ -33,6 +35,7 @@ data class StagesMap(
             "sheet" -> sheet
             "accreditation" -> accreditation
             "announcement" -> announcement
+            "filling" -> filling
             "ceremony" -> ceremony
             else -> StageItem()
         }
@@ -50,6 +53,7 @@ data class StagesMap(
             "sheet" -> copy(sheet = updated)
             "accreditation" -> copy(accreditation = updated)
             "announcement" -> copy(announcement = updated)
+            "filling" -> copy(filling = updated)
             "ceremony" -> copy(ceremony = updated)
             else -> this
         }
@@ -65,11 +69,12 @@ data class StagesMap(
         if (sheet.completed) count++
         if (accreditation.completed) count++
         if (announcement.completed) count++
+        if (filling.completed) count++
         if (ceremony.completed) count++
         return count
     }
 
-    val progressFraction: Float get() = getCompletedCount() / 9f
+    val progressFraction: Float get() = getCompletedCount() / 10f
 }
 
 // JSON names below match Web/src/types/index.ts, which is what the web app writes

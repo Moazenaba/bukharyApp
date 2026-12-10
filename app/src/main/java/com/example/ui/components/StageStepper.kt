@@ -50,7 +50,8 @@ val OrderedStageKeys = listOf(
     "sheet" to "6. كتابة الكشف",
     "accreditation" to "7. الاعتماد",
     "announcement" to "8. إعلان النتيجة",
-    "ceremony" to "9. الحفل"
+    "filling" to "9. التعبئة",
+    "ceremony" to "10. الحفل"
 )
 
 @Composable

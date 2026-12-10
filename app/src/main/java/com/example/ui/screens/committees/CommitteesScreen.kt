@@ -644,7 +644,8 @@ fun AddCommitteeDialog(
     }
     val initialStages = listOf(
         "exam" to "في انتظار الامتحان", "scoring" to "تم الامتحان", "aggregation" to "تم التصحيح",
-        "review" to "تم التجميع", "sheet" to "تمت المراجعة", "announcement" to "تم الاعتماد", "ceremony" to "تم الحفل"
+        "review" to "تم التجميع", "sheet" to "تمت المراجعة", "announcement" to "تم الاعتماد",
+        "filling" to "تم إعلان النتيجة (في انتظار التعبئة)", "ceremony" to "تمت التعبئة (في انتظار الحفل)"
     )
 
     // Why the save button is off, shown next to it instead of leaving it silently disabled.
@@ -787,11 +788,9 @@ fun AddCommitteeDialog(
                     oralCount = oral.toString(); writtenCount = written.toString()
                     val finalMembers = members.map { it.trim() }.filter { it.isNotEmpty() }
                     // Stages before the chosen current stage are completed, as on the web; the server stamps the time.
-                    val order = listOf("exam", "scoring", "aggregation", "review", "sheet", "accreditation", "announcement", "ceremony")
-                    val upto = when (initialStage) {
-                        "exam" -> 0; "scoring" -> 1; "aggregation" -> 2; "review" -> 3; "sheet" -> 4
-                        "announcement" -> 6; "ceremony" -> 8; else -> 0
-                    }
+                    val order = listOf("exam", "scoring", "aggregation", "review", "sheet", "accreditation", "announcement", "filling", "ceremony")
+                    // Every stage before the chosen one is done (the chosen one is where the committee waits), as on the web.
+                    val upto = order.indexOf(initialStage).coerceAtLeast(0)
                     var stages = StagesMap().updateStage("registration", true, null)
                     order.take(upto).forEach { stages = stages.updateStage(it, true, null) }
                     val newCommittee = Committee(
