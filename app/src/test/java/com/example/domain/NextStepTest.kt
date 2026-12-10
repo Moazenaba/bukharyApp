@@ -49,13 +49,13 @@ class NextStepTest {
     @Test
     fun `each later stage has its own step and the right that gates it`() {
         val expected = listOf(
-            "exam" to Triple(StepKind.SCORING, StepRight.SCORING, false),
-            "scoring" to Triple(StepKind.AGGREGATION, StepRight.SCORING, false),
+            "exam" to Triple(StepKind.SCORING, StepRight.SCORING, true),
+            "scoring" to Triple(StepKind.AGGREGATION, StepRight.SCORING, true),
             "aggregation" to Triple(StepKind.REVIEW, StepRight.SCORING, true),
-            "review" to Triple(StepKind.SHEET, StepRight.FINALIZE, false),
+            "review" to Triple(StepKind.SHEET, StepRight.FINALIZE, true),
             "sheet" to Triple(StepKind.ACCREDITATION, StepRight.FINALIZE, true),
             "accreditation" to Triple(StepKind.ANNOUNCEMENT, StepRight.FINALIZE, true),
-            "announcement" to Triple(StepKind.CEREMONY, StepRight.FINALIZE, false)
+            "announcement" to Triple(StepKind.CEREMONY, StepRight.FINALIZE, true)
         )
         for ((lastDone, want) in expected) {
             val upTo = STAGE_ORDER.take(STAGE_ORDER.indexOf(lastDone) + 1).toTypedArray()

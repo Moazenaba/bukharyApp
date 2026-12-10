@@ -303,7 +303,7 @@ fun V2UserAccessDialog(
                     }
                 }
 
-                Text("اللجنة اللي لسه ما اتفعّلتش بتظهر للشخص ويوصله تنبيهها لما مدير الحفلات والامتحانات يفعّلها.", style = V2Type.small, color = p.muted)
+                Text("اللجنة اللي لسه ما اتفعّلتش بتظهر للشخص ويوصله تنبيهها أول ما تتفعّل.", style = V2Type.small, color = p.muted)
 
                 if (canGrant && data.exams.isNotEmpty()) {
                     Text("نطاق الامتحانات", style = V2Type.label, color = p.muted)
