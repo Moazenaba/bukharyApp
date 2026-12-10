@@ -12,11 +12,11 @@ class V2ToolsTest {
 
     @Test fun `each role gets its own four tabs`() {
         assertEquals(listOf(V2Tab.NOW, V2Tab.MINE, V2Tab.CEREMONIES, V2Tab.ME), V2Tools.tabs("sheikh"))
-        assertEquals(listOf(V2Tab.NOW, V2Tab.MINE, V2Tab.TEAM, V2Tab.ME), V2Tools.tabs("committee_head"))
+        assertEquals(listOf(V2Tab.NOW, V2Tab.MINE, V2Tab.CEREMONIES, V2Tab.ME), V2Tools.tabs("committee_head"))
         assertEquals(listOf(V2Tab.BOARD, V2Tab.COMMITTEES, V2Tab.PEOPLE, V2Tab.MORE), V2Tools.tabs("admin"))
         assertEquals(listOf(V2Tab.BOARD, V2Tab.COMMITTEES, V2Tab.PEOPLE, V2Tab.MORE), V2Tools.tabs("exams_manager"))
-        // A sheikh with a temporary head grant gets the team tab, like a committee head.
-        assertEquals(listOf(V2Tab.NOW, V2Tab.MINE, V2Tab.TEAM, V2Tab.ME), V2Tools.tabs("sheikh", heads = true))
+        // Staffing is the administration's: a temporary head gets a sheikh's tabs, no team tab.
+        assertEquals(listOf(V2Tab.NOW, V2Tab.MINE, V2Tab.CEREMONIES, V2Tab.ME), V2Tools.tabs("sheikh", heads = true))
         assertEquals(V2Tools.tabs("admin"), V2Tools.tabs("super_admin"))
         assertTrue(V2Tools.tabs("anything-else").all { it.ordinal <= V2Tab.ME.ordinal })
     }

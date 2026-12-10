@@ -92,7 +92,7 @@ private val EMAIL_PATTERN = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
 /** Same rule as the server: at least 8 characters, with letters and digits 0-9. */
 internal fun passwordProblem(p: String): String? = when {
     p.length < 8 -> "كلمة المرور يجب ألا تقل عن 8 أحرف"
-    !p.any { it.isLetter() } || !p.any { it in '0'..'9' } -> "كلمة المرور يجب أن تحتوي على حروف وأرقام (0-9)"
+    !com.example.ui.screens.account.PASSWORD_LETTER.containsMatchIn(p) || !com.example.ui.screens.account.PASSWORD_DIGIT.containsMatchIn(p) -> "كلمة المرور يجب أن تحتوي على حروف وأرقام"
     else -> null
 }
 
