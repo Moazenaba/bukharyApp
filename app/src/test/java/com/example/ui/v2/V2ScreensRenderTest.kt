@@ -79,13 +79,15 @@ class V2ScreensRenderTest {
 
     private fun grant(role: UserRole) {
         Permissions.role = role.roleKey
-        val head = listOf("committees.read", "committees.reception", "committees.scoring", "committees.finalize", "committees.members", "committees.update", "assignments.manage", "users.read", "exams.read", "exams.file", "tasks.read")
-        val admin = head + listOf("users.manage", "users.grant", "notifications.create", "settings.write", "committees.create", "exams.write")
+        // What the server gives a committee head now: reading only (the stages and staffing are the administration's).
+        val head = listOf("committees.read", "users.read", "exams.read", "exams.file", "tasks.read")
+        val staffing = listOf("committees.members", "assignments.manage")
+        val admin = head + staffing + listOf("committees.reception", "committees.scoring", "committees.finalize", "committees.update", "users.manage", "users.grant", "notifications.create", "settings.write", "committees.create", "exams.write")
         Permissions.actions = when (role) {
             UserRole.SHEIKH -> listOf("committees.read", "tasks.read")
             UserRole.COMMITTEE_HEAD -> head
             UserRole.ADMIN -> admin
-            UserRole.EXAMS_MANAGER -> head + listOf("lifecycle.manager", "committees.driver", "committees.ceremony", "people.availability")
+            UserRole.EXAMS_MANAGER -> head + staffing + listOf("lifecycle.manager", "committees.driver", "committees.ceremony", "people.availability")
             UserRole.SUPER_ADMIN -> admin + listOf("audit.read", "database.admin")
         }.associateWith { true }
         Permissions.applyServerScope(if (role == UserRole.SHEIKH || role == UserRole.COMMITTEE_HEAD) listOf("c12", "c9") else "all", "all")
@@ -194,7 +196,7 @@ class V2ScreensRenderTest {
         run(UserRole.SHEIKH, V2Themes.ALL, listOf("الآن", "لجاني", "الحفلات", "حسابي"), listOf("الآن", "لجاني", "الحفلات", "حسابي"))
 
     @Test fun `committee head`() =
-        run(UserRole.COMMITTEE_HEAD, listOf(V2Themes.INK), listOf("الآن", "لجاني", "الفريق", "حسابي"), listOf("الفريق", "مطلوب اليوم"))
+        run(UserRole.COMMITTEE_HEAD, listOf(V2Themes.INK), listOf("الآن", "لجاني", "الحفلات", "حسابي"), listOf("لجاني"))
 
     @Test fun `admin`() =
         run(UserRole.ADMIN, listOf(V2Themes.SAND, V2Themes.COFFEE), listOf("لوحة", "اللجان", "الناس", "المزيد"), listOf("لوحة", "المراحل", "الناس"))
