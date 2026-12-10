@@ -31,7 +31,7 @@ data class NextStep(
     val right: StepRight?,
     /** This user may do it on this committee. */
     val canDo: Boolean,
-    /** One tap is enough; otherwise a form is needed. */
+    /** One tap marks it done. Every stage is now one tap: grading is done on paper, the app only records that a stage is over. */
     val oneTap: Boolean,
     val done: Int,
     val total: Int = STAGE_ORDER.size
@@ -53,13 +53,13 @@ data class NextStep(
                     else ->
                         step(StepKind.EXAM_HELD, "exam", "تسجيل انعقاد الامتحان", "في انتظار انعقاد الامتحان", StepRight.RECEPTION, true)
                 }
-                "scoring" -> step(StepKind.SCORING, "scoring", "التصحيح ورصد الدرجات", "في انتظار التصحيح", StepRight.SCORING, false)
-                "aggregation" -> step(StepKind.AGGREGATION, "aggregation", "تجميع الدرجات", "في انتظار تجميع الدرجات", StepRight.SCORING, false)
+                "scoring" -> step(StepKind.SCORING, "scoring", "التصحيح", "في انتظار التصحيح", StepRight.SCORING, true)
+                "aggregation" -> step(StepKind.AGGREGATION, "aggregation", "تجميع الدرجات", "في انتظار تجميع الدرجات", StepRight.SCORING, true)
                 "review" -> step(StepKind.REVIEW, "review", "المراجعة والتدقيق", "في انتظار المراجعة والتدقيق", StepRight.SCORING, true)
-                "sheet" -> step(StepKind.SHEET, "sheet", "كتابة الكشف", "في انتظار كتابة الكشف", StepRight.FINALIZE, false)
+                "sheet" -> step(StepKind.SHEET, "sheet", "كتابة الكشف", "في انتظار كتابة الكشف", StepRight.FINALIZE, true)
                 "accreditation" -> step(StepKind.ACCREDITATION, "accreditation", "اعتماد الكشف", "في انتظار الاعتماد", StepRight.FINALIZE, true)
                 "announcement" -> step(StepKind.ANNOUNCEMENT, "announcement", "إعلان النتيجة", "في انتظار إعلان النتيجة", StepRight.FINALIZE, true)
-                else -> step(StepKind.CEREMONY, "ceremony", "الحفل والتكريم", "في انتظار إقامة الحفل", StepRight.FINALIZE, false)
+                else -> step(StepKind.CEREMONY, "ceremony", "الحفل والتكريم", "في انتظار إقامة الحفل", StepRight.FINALIZE, true)
             }
         }
     }
