@@ -852,6 +852,7 @@ private fun V2AccountRows(data: V2Data, actions: V2Actions) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var choosingTheme by remember { mutableStateOf(false) }
+    var choosingFont by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
     // A tap on sync shows a spinner for a moment, so it never looks like nothing happened.
     var syncing by remember { mutableStateOf(false) }
@@ -868,6 +869,8 @@ private fun V2AccountRows(data: V2Data, actions: V2Actions) {
         val theme = com.example.domain.v2.V2Themes.ALL.firstOrNull { it.key == data.themeKey }
         V2Row("الألوان", theme?.name ?: "تلقائي (حسب الموبايل)", mark = { V2Mark(icon = Icons.Default.DarkMode) },
             trailing = { theme?.let { V2Swatch(it) } }, onClick = { choosingTheme = true })
+        V2Divider()
+        V2Row("حجم الخط", fontScaleName(data.fontScale), mark = { V2Mark(icon = Icons.Default.TextFields) }, onClick = { choosingFont = true })
         V2Divider()
         V2Row("مزامنة الآن", if (data.isOnline) null else "بدون اتصال", mark = { V2Mark(icon = Icons.Default.Sync) },
             trailing = { if (syncing) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = LocalV2.current.muted) },
@@ -908,6 +911,22 @@ private fun V2AccountRows(data: V2Data, actions: V2Actions) {
             text = { Text("هتحتاج رقم الموبايل وكلمة المرور لكي تدخل تاني.", style = V2Type.body) },
             confirmButton = { TextButton(onClick = { leaving = false; actions.logout() }) { Text("خروج", style = V2Type.bodyStrong, color = LocalV2.current.brick) } },
             dismissButton = { TextButton(onClick = { leaving = false }) { Text("رجوع", style = V2Type.body) } }
+        )
+    }
+    if (choosingFont) {
+        AlertDialog(
+            onDismissRequest = { choosingFont = false },
+            title = { Text("حجم الخط", style = V2Type.heading) },
+            text = {
+                Column {
+                    FONT_SCALES.forEach { (f, name) ->
+                        val on = kotlin.math.abs(f - data.fontScale) < 0.01f
+                        V2Row(name, onClick = { actions.v2FontScale(f); choosingFont = false }, selected = on,
+                            mark = { Icon(if (on) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked, null) })
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { choosingFont = false }) { Text("إغلاق", style = V2Type.body) } }
         )
     }
     if (choosingTheme) {
@@ -1396,3 +1415,8 @@ fun V2CallButton(name: String, onCall: () -> Unit) {
         contentAlignment = Alignment.Center
     ) { Icon(Icons.Default.Phone, null, tint = p.ink, modifier = Modifier.size(20.dp)) }
 }
+
+/** The text sizes offered in «حجم الخط»: a multiplier on top of the phone's own font size. */
+internal val FONT_SCALES = listOf(1f to "عادي", 1.15f to "كبير", 1.3f to "كبير جدًا")
+
+internal fun fontScaleName(f: Float): String = FONT_SCALES.firstOrNull { kotlin.math.abs(it.first - f) < 0.01f }?.second ?: "عادي"

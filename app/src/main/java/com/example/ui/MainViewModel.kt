@@ -262,6 +262,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             networkCallback
         )
         _isNetworkAvailable.value = connectivity.activeNetwork != null
+        // Reminders for the person's own exams and ceremonies follow the committees (re-planned when they change).
+        viewModelScope.launch {
+            combine(allCommittees, _currentUser) { list, me -> list to me?.id }
+                .collect { (list, me) -> if (me != null && list.isNotEmpty()) com.example.reminders.ExamReminders.schedule(getApplication(), list, me) }
+        }
         // The dot follows the network, the last sync and the edits still waiting, whenever any of them changes.
         viewModelScope.launch { combine(_isNetworkAvailable, _lastSyncOk, _unsentCount) { _, _, _ -> }.collect { recomputeHealth() } }
 
@@ -574,6 +579,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         closeCommitteeDetail()
         if (revoke) authService.logout(com.example.push.PushNotifications.tokenForLogout(getApplication())) else authService.forgetSession()
         com.example.push.PushNotifications.forget(getApplication())
+        com.example.reminders.ExamReminders.cancelAll(getApplication())
         repository.clearAllData(keepQueue = !discardUnsent)
         // The local copy is gone: the next sign-in loads every list again.
         lastParts = null

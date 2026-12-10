@@ -115,6 +115,7 @@ data class V2Data(
     val today: String,
     /** The chosen colour theme (V2Themes key, or "auto"). */
     val themeKey: String = "auto",
+    val fontScale: Float = 1f,
     val profiles: List<PermissionProfileDto> = emptyList(),
     val allCommittees: List<Committee> = committees,
     /** The status dot: the server's last answer and whether the data is current (com.example.monitor.Health). */
@@ -150,6 +151,7 @@ class V2Actions(
     val setStage: (Committee, stageKey: String, done: Boolean) -> Unit = { _, _, _ -> },
     val selectCourse: (String?) -> Unit,
     val v2Theme: (String) -> Unit = {},
+    val v2FontScale: (Float) -> Unit = {},
     /** Saves changes to an existing user or creates a new one (roles, permissions, scopes, profiles). */
     val saveUser: (body: Map<String, Any?>, successMsg: String, done: (Boolean) -> Unit) -> Unit = { _, _, d -> d(false) },
     val deleteUser: (StaffUserDto) -> Unit = {},
