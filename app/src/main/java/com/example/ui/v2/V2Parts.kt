@@ -15,6 +15,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.LocalIndication
@@ -495,6 +496,34 @@ fun V2Swatch(spec: com.example.domain.v2.V2ThemeSpec) {
     Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
         listOf(spec.paper, spec.ink, spec.cta).forEach { c ->
             Box(Modifier.size(22.dp).clip(CircleShape).background(Color(c)).border(1.dp, LocalV2.current.muted.copy(alpha = 0.5f), CircleShape))
+        }
+    }
+}
+
+/** Grey rows that stand where a list will be, while the first sync has not answered yet. */
+@Composable
+fun V2Skeleton(rows: Int = 4) {
+    val p = LocalV2.current
+    // A slow, gentle pulse; still when the phone asks for no animations.
+    val still = LocalV2Reduce.current
+    val pulse = if (still) 0.6f else {
+        val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "skeleton")
+        t.animateFloat(
+            0.35f, 0.75f,
+            androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900), androidx.compose.animation.core.RepeatMode.Reverse),
+            label = "pulse"
+        ).value
+    }
+    V2Group(Modifier.semantics { contentDescription = "جارٍ التحميل" }) {
+        repeat(rows) { i ->
+            if (i > 0) V2Divider()
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(36.dp).clip(CircleShape).background(p.mist.copy(alpha = pulse)))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.fillMaxWidth(if (i % 2 == 0) 0.6f else 0.45f).height(12.dp).clip(RoundedCornerShape(6.dp)).background(p.mist.copy(alpha = pulse)))
+                    Box(Modifier.fillMaxWidth(0.35f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(p.mist.copy(alpha = pulse * 0.7f)))
+                }
+            }
         }
     }
 }

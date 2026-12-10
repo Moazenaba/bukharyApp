@@ -115,6 +115,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Result of the last sync attempt: true = data is current with the server. */
     private val _lastSyncOk = MutableStateFlow(false)
     val lastSyncOk: StateFlow<Boolean> = _lastSyncOk.asStateFlow()
+    /** True once the first sync of this run is over, however it ended (the lists stop showing placeholders). */
+    private val _firstSyncOver = MutableStateFlow(false)
+    val firstSyncOver: StateFlow<Boolean> = _firstSyncOver.asStateFlow()
 
     /** Writes on this device that have not reached the server (shown at sign-in and before logout). */
     // ------------------------------------------------------------------ the status dot (com.example.monitor.Health)
@@ -332,6 +335,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val changed = if (force) null else com.example.data.repository.SyncSections.changed(lastParts, state?.parts)
         // Nothing changed on the server and nothing waits here: no download at all.
         if (changed != null && changed.isEmpty() && _unsentCount.value == 0 && repository.unsentCount() == 0) {
+            _firstSyncOver.value = true
             _lastSyncOk.value = true
             return@withLock true
         }
@@ -370,6 +374,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             announcedRefused = refused
             syncSuccess
         } finally {
+            _firstSyncOver.value = true
             _isSyncing.value = false
         }
     }

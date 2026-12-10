@@ -121,7 +121,9 @@ data class V2Data(
     /** The status dot: the server's last answer and whether the data is current (com.example.monitor.Health). */
     val health: com.example.monitor.Health = com.example.monitor.Health.GREEN,
     val lastContactAt: Long = 0L,
-    val unsent: Int = 0
+    val unsent: Int = 0,
+    /** The first sync of this run has not answered yet: empty lists show placeholders, not «nothing here». */
+    val loading: Boolean = false
 )
 
 /** Everything the new screens can do; each goes through the same view model calls the classic app uses. */
@@ -254,7 +256,7 @@ fun V2Shell(
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth().then(if (open != null) Modifier.navigationBarsPadding() else Modifier)) {
-          CompositionLocalProvider(LocalV2Undo provides undo, LocalV2Reduce provides reduceMotion) {
+          CompositionLocalProvider(LocalV2Undo provides undo, LocalV2Reduce provides reduceMotion, LocalV2Refresh provides actions.sync) {
             AnimatedContent(
                 targetState = Triple(open?.id, page, tab),
                 // A short rise and fade: calm, and quick enough that a cheap phone never waits on it.
@@ -319,6 +321,9 @@ fun interface V2Undo { fun offer(message: String, onUndo: () -> Unit) }
 
 val LocalV2Undo = staticCompositionLocalOf { V2Undo { _, _ -> } }
 
+/** Pulling a page down syncs now; the callback is told when the sync is over. */
+val LocalV2Refresh = staticCompositionLocalOf<((() -> Unit) -> Unit)?> { null }
+
 /** Offline, said plainly under the header (and to TalkBack), with a way to try again. */
 @Composable
 private fun V2OfflineStrip(onRetry: () -> Unit) {
@@ -337,7 +342,7 @@ private fun V2OfflineStrip(onRetry: () -> Unit) {
 
 /** List filters, shared by the board (which opens the list already filtered) and the list itself. */
 enum class V2Filter(val label: String) {
-    ALL("الكل"), LATE("متأخرة"), EXAM("الامتحان"), SCORING("التصحيح"), SHEET("الكشف"), CEREMONY("الحفل");
+    ALL("الكل"), LATE("متأخرة"), TODAY("امتحان النهارده"), NO_OBSERVER("من غير مراقب"), EXAM("الامتحان"), SCORING("التصحيح"), SHEET("الكشف"), CEREMONY("الحفل");
 
     fun group(): V2Stages.Group? = when (this) {
         EXAM -> V2Stages.Group.EXAM
@@ -345,6 +350,14 @@ enum class V2Filter(val label: String) {
         SHEET -> V2Stages.Group.SHEET
         CEREMONY -> V2Stages.Group.CEREMONY
         else -> null
+    }
+
+    /** Whether [c] is in this filter (TODAY and NO_OBSERVER; the stage groups and LATE are decided by the list). */
+    fun extra(c: com.example.data.model.Committee, today: String): Boolean = when (this) {
+        TODAY -> c.examDate?.take(10) == today && !c.stages.getStage("exam").completed
+        // An observer is sent before the exam: a committee whose exam is past no longer needs one.
+        NO_OBSERVER -> c.staff.none { it.role == "sheikh" } && (c.examDate.isNullOrBlank() || c.examDate.take(10) >= today)
+        else -> false
     }
 }
 

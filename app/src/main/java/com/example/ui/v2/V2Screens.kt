@@ -98,6 +98,7 @@ import com.example.data.remote.AppSettings
 import com.example.data.remote.Permissions
 import com.example.data.remote.OnlineApi
 import com.example.data.remote.StaffUserDto
+import com.example.domain.BulkStages
 import com.example.domain.NoticeTime
 import com.example.data.model.NotificationItem
 import androidx.compose.material.icons.filled.PriorityHigh
@@ -117,16 +118,28 @@ import com.example.ui.AppNavScreen
 import com.example.ui.components.Overdue
 
 /** Every V2 page scrolls the same way: one column, 16dp sides, 14dp between blocks. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun V2Scroll(content: LazyListScope.() -> Unit) {
-    // On a tablet the column stays phone-wide and centred, instead of stretching rows across the screen.
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(
-            Modifier.fillMaxHeight().widthIn(max = 640.dp).fillMaxWidth(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 24.dp),
-            content = { Spaced(this).content() }
-        )
+    val list = @Composable {
+        // On a tablet the column stays phone-wide and centred, instead of stretching rows across the screen.
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            LazyColumn(
+                Modifier.fillMaxHeight().widthIn(max = 640.dp).fillMaxWidth(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 24.dp),
+                content = { Spaced(this).content() }
+            )
+        }
     }
+    val refresh = LocalV2Refresh.current
+    if (refresh == null) { list(); return }
+    // Pull down to sync now, as in any app; the spinner stays until the sync answers.
+    var refreshing by remember { mutableStateOf(false) }
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = { refreshing = true; refresh { refreshing = false } },
+        modifier = Modifier.fillMaxSize()
+    ) { list() }
 }
 
 /**
@@ -152,7 +165,7 @@ private fun lateIds(data: V2Data): Map<String, Overdue.Item> =
 
 /** The row of a committee in any list: number, name, place and its stage. */
 @Composable
-fun V2CommitteeRow(c: Committee, late: Overdue.Item?, onOpen: () -> Unit, showSteps: Boolean = false, today: String = "") {
+fun V2CommitteeRow(c: Committee, late: Overdue.Item?, onOpen: () -> Unit, showSteps: Boolean = false, today: String = "", picked: Boolean? = null) {
     val observer = Permissions.observingOn(c.id).isNotEmpty() && !Permissions.inScope(c.id)
     val place = Logistics.placeOf(c)
     val exam = c.examDate?.take(10)?.takeIf { it.isNotBlank() && !c.stages.getStage("exam").completed }
@@ -160,9 +173,14 @@ fun V2CommitteeRow(c: Committee, late: Overdue.Item?, onOpen: () -> Unit, showSt
     V2Row(
         title = c.committeeName,
         subtitle = sub,
-        mark = { V2Mark(c.committeeNumber.toString(), late = late != null) },
+        mark = {
+            if (picked != null) Icon(if (picked) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked, null, tint = if (picked) LocalV2.current.leaf else LocalV2.current.muted)
+            else V2Mark(c.committeeNumber.toString(), late = late != null)
+        },
         // The state sits under the text, so a place name is never broken to make room for it.
         onClick = onOpen,
+        selected = picked,
+        multiple = picked != null,
         under = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Spacer(Modifier.height(2.dp))
@@ -218,7 +236,9 @@ fun V2NowScreen(data: V2Data, actions: V2Actions, onOpen: (String) -> Unit) {
         }
         item(key = "now") {
             val now = hero
-            if (now == null) {
+            if (now == null && data.loading && data.isOnline && data.committees.isEmpty()) {
+                V2Skeleton(3)
+            } else if (now == null) {
                 V2Empty("لا يوجد ما هو مطلوب منك الآن", "أول ما يُسند إليك امتحان أو حفل أو مهمة ستجده هنا.")
             } else {
                 val committee = now.committeeId?.let { id -> data.committees.firstOrNull { it.id == id } }
@@ -328,7 +348,7 @@ fun V2BoardScreen(data: V2Data, onOpen: (String) -> Unit, onShow: (V2Filter) -> 
                 }
             } else if (examsToday > 0) {
                 V2NowCard("لا توجد لجان متأخرة", v2Count(examsToday, "امتحان اليوم", "امتحانان اليوم", "امتحانات اليوم", "امتحان اليوم")) {
-                    V2Button("عرض امتحانات اليوم", { onShow(V2Filter.EXAM) }, Modifier.fillMaxWidth(), kind = V2ButtonKind.CTA)
+                    V2Button("عرض امتحانات اليوم", { onShow(V2Filter.TODAY) }, Modifier.fillMaxWidth(), kind = V2ButtonKind.CTA)
                 }
             } else {
                 V2NowCard("كل اللجان تسير في مواعيدها", "لا يوجد ما ينتظرك")
@@ -338,7 +358,9 @@ fun V2BoardScreen(data: V2Data, onOpen: (String) -> Unit, onShow: (V2Filter) -> 
         // while the main card above already says «طلب انضمام مستني».
         val rows = buildList<Triple<String, Int, () -> Unit>> {
             if (late.isNotEmpty()) add(Triple("لجان متأخرة", late.size, { onShow(V2Filter.LATE) }))
-            if (examsToday > 0) add(Triple("امتحانات اليوم", examsToday, { onShow(V2Filter.EXAM) }))
+            if (examsToday > 0) add(Triple("امتحانات اليوم", examsToday, { onShow(V2Filter.TODAY) }))
+            val noObserver = data.committees.count { V2Filter.NO_OBSERVER.extra(it, data.today) }
+            if (noObserver > 0) add(Triple("لجان من غير مراقب", noObserver, { onShow(V2Filter.NO_OBSERVER) }))
             if (pending > 0 && late.isNotEmpty()) add(Triple("طلبات انضمام", pending, { onPeople() }))
         }
         if (rows.isNotEmpty()) item(key = "stats") {
@@ -392,12 +414,19 @@ fun V2CommitteeListScreen(data: V2Data, actions: V2Actions, onOpen: (String) -> 
     var query by rememberSaveable { mutableStateOf("") }
     var addingCommittee by remember { mutableStateOf(false) }
     val canCreate = !mineOnly && Permissions.can("committees.create")
+    // An admin can pick several committees and complete the stage each one is at, in one go (with undo).
+    val canBulk = !mineOnly && com.example.domain.v2.V2Tools.isAdmin(data.user.role.roleKey)
+    var picking by remember { mutableStateOf(false) }
+    var picked by remember { mutableStateOf(setOf<String>()) }
+    var confirmBulk by remember { mutableStateOf(false) }
+    val undo = LocalV2Undo.current
     val late = remember(data.committees, data.tasks, data.today) { lateIds(data) }
     val base = data.committees
     val shown = remember(base, query, filter, late, mineOnly, data.today) { base.filter { c ->
         V2Stages.matches(c, query) && when (filter) {
             V2Filter.ALL -> true
             V2Filter.LATE -> c.id in late
+            V2Filter.TODAY, V2Filter.NO_OBSERVER -> filter.extra(c, data.today)
             else -> V2Stages.groupOf(c) == filter.group()
         }
     }.sortedWith(
@@ -428,19 +457,60 @@ fun V2CommitteeListScreen(data: V2Data, actions: V2Actions, onOpen: (String) -> 
                         val n = when (f) {
                             V2Filter.ALL -> base.size
                             V2Filter.LATE -> late.size
+                            V2Filter.TODAY -> base.count { f.extra(it, data.today) }
+                            V2Filter.NO_OBSERVER -> if (mineOnly) 0 else base.count { f.extra(it, data.today) }
                             else -> base.count { V2Stages.groupOf(it) == f.group() }
                         }
-                        if (f == V2Filter.ALL || n > 0) V2Chip("${f.label} $n", f == filter) { onFilter(f) }
+                        if (f == V2Filter.ALL || n > 0 || f == filter) V2Chip("${f.label} $n", f == filter) { onFilter(f) }
                     }
                 }
             }
         }
-        if (shown.isEmpty()) item(key = "empty") {
+        if (base.isEmpty() && data.loading && data.isOnline) item(key = "loading") { V2Skeleton() }
+        else if (shown.isEmpty()) item(key = "empty") {
             V2Empty(
                 if (base.isEmpty()) (if (mineOnly) "لم تُسند إليك لجنة بعد" else "لا توجد لجان في هذه الدورة") else "لا توجد لجنة مطابقة للبحث",
                 if (base.isEmpty()) "أول ما تتسند لك لجنة هيوصلك إشعار وتظهر هنا." else "جرّب رقم اللجنة أو امسح التصفية."
             )
-        } else v2Rows(shown, key = { "c-${it.id}" }) { c -> V2CommitteeRow(c, late[c.id], { onOpen(c.id) }, today = data.today) }
+        } else {
+            if (canBulk) item(key = "bulk") {
+                if (!picking) V2Button("تحديد أكتر من لجنة", { picking = true; picked = emptySet() }, Modifier.fillMaxWidth(), kind = V2ButtonKind.SOLID, icon = Icons.Default.CheckCircle)
+                else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    V2Button("إتمام المرحلة (${picked.size})", { if (picked.isNotEmpty()) confirmBulk = true }, Modifier.weight(1f), kind = V2ButtonKind.CTA)
+                    V2Button(if (picked.size == shown.size) "إلغاء الكل" else "الكل", { picked = if (picked.size == shown.size) emptySet() else shown.map { it.id }.toSet() }, Modifier.weight(0.6f), kind = V2ButtonKind.SOLID)
+                    V2Button("خروج", { picking = false; picked = emptySet() }, Modifier.weight(0.6f), kind = V2ButtonKind.SOLID)
+                }
+            }
+            v2Rows(shown, key = { "c-${it.id}" }) { c ->
+                if (picking) V2CommitteeRow(c, late[c.id], { picked = if (c.id in picked) picked - c.id else picked + c.id }, today = data.today, picked = c.id in picked)
+                else V2CommitteeRow(c, late[c.id], { onOpen(c.id) }, today = data.today)
+            }
+        }
+    }
+    if (confirmBulk) {
+        val targets = BulkStages.plan(data.committees.filter { it.id in picked }) { key, id -> Permissions.canOn(BulkStages.right(key), id) }
+        AlertDialog(
+            onDismissRequest = { confirmBulk = false },
+            title = { Text("إتمام المرحلة الحالية؟", style = V2Type.heading) },
+            text = {
+                Text(
+                    if (targets.isEmpty()) "اللجان المختارة مفيهاش مرحلة تقدر تتمها."
+                    else "هتتم المرحلة اللي واقفة عندها كل لجنة من ${v2Count(targets.size, "لجنة واحدة", "لجنتين", "لجان", "لجنة")}، ويتسجّل باسمك." +
+                        (if (targets.size < picked.size) " (${picked.size - targets.size} مش هتتغير)" else ""),
+                    style = V2Type.body
+                )
+            },
+            confirmButton = {
+                TextButton(enabled = targets.isNotEmpty(), onClick = {
+                    confirmBulk = false; picking = false; picked = emptySet()
+                    targets.forEach { (c, key) -> actions.setStage(c, key, true) }
+                    undo.offer("تم إتمام المرحلة في ${v2Count(targets.size, "لجنة واحدة", "لجنتين", "لجان", "لجنة")}") {
+                        targets.forEach { (c, key) -> actions.setStage(c, key, false) }
+                    }
+                }) { Text("إتمام", style = V2Type.bodyStrong) }
+            },
+            dismissButton = { TextButton(onClick = { confirmBulk = false }) { Text("إلغاء", style = V2Type.body) } }
+        )
     }
     if (addingCommittee) {
         com.example.ui.screens.committees.AddCommitteeDialog(
@@ -617,6 +687,7 @@ fun V2PeopleScreen(data: V2Data, actions: V2Actions, tools: Set<V2Tool>) {
             }
         }
         item(key = "users-title") { V2Section(if (data.staffLoading && data.staff.isEmpty()) "جارٍ التحميل…" else if (approved.isEmpty()) "المستخدمون" else "المستخدمون (${approved.size})") }
+        if (approved.isEmpty() && data.staffLoading && query.isBlank()) item(key = "users-loading") { V2Skeleton() }
         if (approved.isEmpty() && !data.staffLoading) item(key = "users-empty") {
             V2Empty(if (query.isBlank()) "لا يوجد مستخدمون بعد" else "لا يوجد نتيجة للبحث", if (query.isBlank()) "أول من يُقبل سيظهر هنا." else "جرّب جزءاً من الاسم أو آخر أرقام الهاتف.")
         }
@@ -957,12 +1028,14 @@ private fun V2AccountRows(data: V2Data, actions: V2Actions) {
  * from the system (one or many). A message to everyone is sent on the second tap.
  */
 @Composable
-private fun V2NoticeDialog(
+internal fun V2NoticeDialog(
     staff: List<StaffUserDto>,
     committees: List<Committee>,
     today: String,
     onLoadStaff: () -> Unit,
     onDismiss: () -> Unit,
+    /** Opened from a committee's page: the notice goes to that committee's people. */
+    forCommitteeId: String? = null,
     onSend: (String, String, Map<String, Any?>, Boolean, (Boolean) -> Unit) -> Unit
 ) {
     var title by remember { mutableStateOf("") }
@@ -971,10 +1044,10 @@ private fun V2NoticeDialog(
     var reach by remember { mutableStateOf<Int?>(null) }
     var body by remember { mutableStateOf("") }
     var sent by remember { mutableStateOf(false) }
-    var to by remember { mutableStateOf(NoticeTo.ALL) }
+    var to by remember { mutableStateOf(if (forCommitteeId != null) NoticeTo.COMMITTEE else NoticeTo.ALL) }
     var groups by remember { mutableStateOf(setOf<String>()) }
     var picked by remember { mutableStateOf(setOf<String>()) }
-    var committeeId by remember { mutableStateOf("") }
+    var committeeId by remember { mutableStateOf(forCommitteeId.orEmpty()) }
     var committeeRoles by remember { mutableStateOf(setOf("owner", "observer", "ceremony_sheikh")) }
     var accountRole by remember { mutableStateOf("exams_manager") }
     var availableDate by remember { mutableStateOf(today) }
