@@ -297,6 +297,8 @@ data class StaffUserDto(
     val requestCode: String? = null,
     val updatedAt: String? = null,
     val whatsapp: String? = null,
+    /** Made «مراقب وشيخ حفلة» (not only an observer): offered when a ceremony's sheikh is chosen. */
+    val canDoCeremony: Boolean = false,
     val quranLevel: String? = null,
     val qualification: String? = null,
     val experience: String? = null,

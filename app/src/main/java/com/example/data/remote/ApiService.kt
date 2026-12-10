@@ -56,7 +56,7 @@ data class MeResponse(
 data class ChangePasswordRequest(val currentPassword: String, val newPassword: String)
 
 /** Someone a task may be assigned to (GET /api/users/assignable). */
-data class AssignableUserDto(val id: String, val name: String = "", val role: String = "")
+data class AssignableUserDto(val id: String, val name: String = "", val role: String = "", val canDoCeremony: Boolean = false)
 data class AssignableUsersResponse(val success: Boolean = false, val users: List<AssignableUserDto> = emptyList())
 
 data class RegisterResponse(val success: Boolean = false, val requestCode: String? = null, val message: String? = null)

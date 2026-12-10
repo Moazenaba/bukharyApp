@@ -34,9 +34,11 @@ class UpdateStatusTest {
     }
 
     @Test
-    fun `the wrong signature message tells the person to install by hand`() {
+    fun `the wrong signature message never tells the person to delete the app`() {
+        // Deleting the app also deletes edits not sent yet; the fix is a release signed with the right key.
         val text = UpdateText.title(UpdateReport(UpdateStatus.WRONG_SIGNATURE, "1.1.10", "1.1.13"))
-        assertTrue(text.contains("ثبّتها"))
+        assertTrue(text.contains("ما تحذفش"))
+        assertTrue(text.contains("بلّغ الإدارة"))
         assertTrue(UpdateText.actionable(UpdateStatus.WRONG_SIGNATURE))
         assertTrue(UpdateText.actionable(UpdateStatus.READY))
         assertFalse(UpdateText.actionable(UpdateStatus.UP_TO_DATE))

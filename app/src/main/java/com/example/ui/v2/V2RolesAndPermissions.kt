@@ -104,9 +104,8 @@ fun V2UserAccessDialog(
 ) {
     val p = LocalV2.current
     val isSuperAdmin = Permissions.role == "super_admin"
-    val grantable = remember(isSuperAdmin) {
-        Permissions.grantableRoles.filter { isSuperAdmin || it != "super_admin" }
-    }
+    // «مشرف عام» is never offered (those accounts are made by the operator), whoever is looking.
+    val grantable = remember { Permissions.grantableRoles.filter { it != "super_admin" } }
     val canAssignCommittee: (Committee) -> Boolean = { canGrant || Permissions.inScope(it.id) }
 
     var name by remember(user?.id) { mutableStateOf(user?.name ?: "") }
@@ -115,6 +114,8 @@ fun V2UserAccessDialog(
     var password by remember(user?.id) { mutableStateOf(if (user == null) v2TemporaryPassword() else "") }
     var role by remember(user?.id) { mutableStateOf(user?.role ?: "sheikh") }
     var perms by remember(user?.id) { mutableStateOf(user?.permissions ?: emptyList()) }
+    // A sheikh (or a committee's sheikh) who can also lead a ceremony: one account, not a second one.
+    var canDoCeremony by remember(user?.id) { mutableStateOf(user?.canDoCeremony ?: false) }
     var allCommittees by remember(user?.id) { mutableStateOf(user?.allCommitteesAllowed ?: false) }
     var committeeIds by remember(user?.id) { mutableStateOf(user?.assignedCommitteeIds ?: emptyList()) }
     var allExams by remember(user?.id) { mutableStateOf(user?.allExamsAllowed ?: false) }
@@ -174,13 +175,15 @@ fun V2UserAccessDialog(
                     if (user == null) {
                         OutlinedTextField(
                             password, { password = it }, label = { Text("كلمة المرور المؤقتة *") }, singleLine = true,
-                            supportingText = { Text("سيُطلب من المستخدم تغييرها عند أول دخول.") },
+                            isError = com.example.ui.screens.account.passwordProblem(password) != null,
+                            supportingText = { Text(com.example.ui.screens.account.passwordProblem(password) ?: "أي رموز مسموحة. سيُطلب منه تغييرها عند أول دخول.") },
                             textStyle = V2Type.body, shape = RoundedCornerShape(16.dp), colors = v2FieldColors(),
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
 
+                val fieldRole = role == "sheikh" || role == "committee_head"
                 if (canGrant) {
                     Text("الدور الوظيفي", style = V2Type.label, color = p.muted)
                     V2Group {
@@ -203,6 +206,29 @@ fun V2UserAccessDialog(
                         }
                     }
 
+                }
+                if (fieldRole) {
+                    // What else this person can be put on: everyone in the field observes; ceremonies only for those made so.
+                    Text("يقدر يكون كمان", style = V2Type.label, color = p.muted)
+                    V2Group {
+                        V2Row(title = "مراقب", subtitle = "كل الشيوخ يقدروا يتكلّفوا مراقبين", selected = true, multiple = true, onClick = {},
+                            mark = { Icon(Icons.Default.CheckCircle, null, tint = p.muted) })
+                        V2Divider()
+                        V2Row(
+                            title = "شيخ حفلة",
+                            subtitle = "يظهر في قائمة اختيار مشايخ الحفلات",
+                            selected = canDoCeremony,
+                            multiple = true,
+                            onClick = { canDoCeremony = !canDoCeremony },
+                            mark = {
+                                Icon(if (canDoCeremony) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked, null,
+                                    tint = if (canDoCeremony) p.cta else p.muted)
+                            }
+                        )
+                    }
+                }
+                // Extra permissions are for office roles; a sheikh's access comes from their jobs on committees.
+                if (canGrant && !fieldRole) {
                     Text("الصلاحيات الإضافية", style = V2Type.label, color = p.muted)
                     V2Group {
                         SystemPermissions.ALL_PERMISSIONS.forEachIndexed { i, (permId, label) ->
@@ -277,6 +303,8 @@ fun V2UserAccessDialog(
                     }
                 }
 
+                Text("اللجنة اللي لسه ما اتفعّلتش بتظهر للشخص ويوصله تنبيهها لما مدير الحفلات والامتحانات يفعّلها.", style = V2Type.small, color = p.muted)
+
                 if (canGrant && data.exams.isNotEmpty()) {
                     Text("نطاق الامتحانات", style = V2Type.label, color = p.muted)
                     V2Group {
@@ -330,21 +358,24 @@ fun V2UserAccessDialog(
             }
         },
         confirmButton = {
-            val valid = name.isNotBlank() && phone.isNotBlank() && (user != null || password.length >= 6)
+            val valid = name.isNotBlank() && phone.isNotBlank() && (user != null || com.example.ui.screens.account.passwordProblem(password) == null)
             TextButton(
                 enabled = valid && !saving,
                 onClick = {
                     val body = mutableMapOf<String, Any?>()
                     if (user == null) {
+                        // The server keys every account by id: without one, every new account was refused.
+                        body["id"] = "usr_" + java.util.UUID.randomUUID().toString()
                         body["name"] = name.trim()
                         body["phone"] = phone.trim()
                         if (email.isNotBlank()) body["email"] = email.trim()
                         body["password"] = password
                         body["mustChangePassword"] = true
                         body["status"] = "approved"
+                        if (role == "sheikh" || role == "committee_head") body["canDoCeremony"] = canDoCeremony
                         if (canGrant) {
                             body["role"] = role
-                            body["permissions"] = perms
+                            body["permissions"] = if (role == "sheikh" || role == "committee_head") emptyList<String>() else perms
                             body["allCommitteesAllowed"] = allCommittees
                             if (!allCommittees) body["assignedCommitteeIds"] = committeeIds
                             body["allExamsAllowed"] = allExams
@@ -358,6 +389,7 @@ fun V2UserAccessDialog(
                         body["phone"] = phone.trim()
                         body["email"] = email.trim().ifBlank { null }
                         body["expectedUpdatedAt"] = user.updatedAt
+                        if ((role == "sheikh" || role == "committee_head") && canDoCeremony != user.canDoCeremony) body["canDoCeremony"] = canDoCeremony
                         if (canGrant) {
                             if (role != user.role) body["role"] = role
                             if (perms.sorted() != user.permissions.sorted()) body["permissions"] = perms

@@ -35,7 +35,8 @@ object UpdateText {
         UpdateStatus.READY -> "في تحديث جديد ${r.latest} جاهز للتثبيت."
         UpdateStatus.NEEDS_PERMISSION -> "في تحديث ${r.latest}، لكن لازم تسمح للتطبيق بتثبيت التحديثات (مرة واحدة)."
         UpdateStatus.WRONG_SIGNATURE ->
-            "التحديث ${r.latest} موقّع بمفتاح مختلف عن نسختك. احذف النسخة القديمة أولاً ثم نزّل النسخة الجديدة وثبّتها مرة واحدة."
+            // Deleting the app also deletes edits not sent yet: the safe step is to wait for a correctly signed release.
+            "التحديث ${r.latest} موقّع بمفتاح مختلف عن نسختك، فالموبايل مش هيقبله. ما تحذفش التطبيق: بلّغ الإدارة تنشر نسخة بالتوقيع الصحيح، وهتتحدّث لوحدها."
         UpdateStatus.WRONG_APP -> "الملف المنشور مش تطبيق المسابقة. بلّغ المسؤول."
         UpdateStatus.NOT_NEWER -> "الملف المنشور مش أحدث من نسختك (${r.installed})."
         UpdateStatus.UNREACHABLE -> "ما قدرتش أوصل لسيرفر التحديثات. اتأكد من الإنترنت وجرّب تاني."
