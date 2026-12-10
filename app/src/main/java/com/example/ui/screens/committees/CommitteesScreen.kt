@@ -779,7 +779,7 @@ fun AddCommitteeDialog(
             Button(
                 enabled = problem == null,
                 onClick = save@{
-                    val missing = StudentCounts.missing(oralCount, writtenCount)
+                    val missing = com.example.domain.StudentCounts.missing(oralCount, writtenCount)
                     if (missing.isNotEmpty() && emptyCounts == null) { emptyCounts = missing; return@save }
                     emptyCounts = null
                     val oral = oralCount.toIntOrNull() ?: 0
