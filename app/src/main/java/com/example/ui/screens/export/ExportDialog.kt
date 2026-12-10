@@ -29,7 +29,7 @@ import com.example.ui.components.shareFile
 import com.example.ui.theme.StageColorMap
 import com.example.ui.theme.TextMuted
 
-private val STAGE_KEYS = listOf("registration", "exam", "scoring", "aggregation", "review", "sheet", "accreditation", "announcement", "ceremony")
+private val STAGE_KEYS = listOf("registration", "exam", "scoring", "aggregation", "review", "sheet", "accreditation", "announcement", "filling", "ceremony")
 
 /** The web's ExportModal plus the sheet export: a full committees report as CSV or print, and the course sheet as Excel/CSV. */
 @Composable

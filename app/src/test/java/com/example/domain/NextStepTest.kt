@@ -55,7 +55,8 @@ class NextStepTest {
             "review" to Triple(StepKind.SHEET, StepRight.FINALIZE, true),
             "sheet" to Triple(StepKind.ACCREDITATION, StepRight.FINALIZE, true),
             "accreditation" to Triple(StepKind.ANNOUNCEMENT, StepRight.FINALIZE, true),
-            "announcement" to Triple(StepKind.CEREMONY, StepRight.FINALIZE, true)
+            "announcement" to Triple(StepKind.FILLING, StepRight.FINALIZE, true),
+            "filling" to Triple(StepKind.CEREMONY, StepRight.FINALIZE, true)
         )
         for ((lastDone, want) in expected) {
             val upTo = STAGE_ORDER.take(STAGE_ORDER.indexOf(lastDone) + 1).toTypedArray()
@@ -73,7 +74,7 @@ class NextStepTest {
         assertEquals(StepKind.DONE, step.kind)
         assertNull(step.right)
         assertFalse(step.canDo)
-        assertEquals(9, step.done)
+        assertEquals(10, step.done)
     }
 
     @Test

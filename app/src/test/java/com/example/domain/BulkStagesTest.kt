@@ -32,4 +32,27 @@ class BulkStagesTest {
         // The exam is past: no observer is needed any more.
         assertFalse(V2Filter.NO_OBSERVER.extra(committee("a", 0, exam = "2026-12-01"), today))
     }
+
+    @Test
+    fun `the next administrative step, only for whoever takes it`() {
+        val draft = committee("d", 0).copy(lifecycle = "draft")
+        val open = committee("o", 0).copy(lifecycle = "observers_open")
+        val active = committee("a", 0).copy(lifecycle = "active")
+        val over = committee("x", 0).copy(lifecycle = "ceremony_done")
+        val all = listOf(draft, open, active, over)
+        assertEquals(listOf("d" to "sent_to_manager"), BulkStages.planSteps(all) { it == "admin" }.map { it.first.id to it.second.first })
+        assertEquals(listOf("o" to "active", "a" to "observed"), BulkStages.planSteps(all) { it == "manager" }.map { it.first.id to it.second.first })
+        assertEquals("تفعيل", BulkStages.nextStep("observers_open")?.second)
+        // An unknown value reads as «active», like the server.
+        assertEquals("observed", BulkStages.nextStep("??")?.first)
+    }
+}
+
+class StudentCountsTest {
+    @Test
+    fun `empty counts are named, filled ones are not`() {
+        assertEquals(listOf("الشفوي", "التحريري"), StudentCounts.missing("", " "))
+        assertEquals(listOf("التحريري"), StudentCounts.missing("12", ""))
+        assertEquals(emptyList<String>(), StudentCounts.missing("0", "3"))
+    }
 }

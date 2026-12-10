@@ -577,7 +577,7 @@ private fun AddRowDialog(courses: List<Course>, initialCourseId: String?, nextNu
                         stages = StagesMap(
                             registration = com.example.data.model.StageItem(completed = true),
                             exam = st("delivered"), scoring = st("corrected"), review = st("reviewed"),
-                            announcement = st("announced"), ceremony = st("ceremony")
+                            announcement = st("announced"), filling = st("ceremony"), ceremony = st("ceremony")
                         ),
                         createdDate = now
                     )

@@ -133,6 +133,16 @@ val StageColorMap = mapOf(
         border = Color(0xFFA5F3FC),
         dot = Color(0xFF06B6D4)
     ),
+    "filling" to StageColorSet(
+        key = "filling",
+        name = "التعبئة",
+        activeLabel = "تمت التعبئة",
+        emoji = "📦",
+        bg = Color(0xFFFFFBEB),
+        text = Color(0xFF92400E),
+        border = Color(0xFFFDE68A),
+        dot = Color(0xFFF59E0B)
+    ),
     "ceremony" to StageColorSet(
         key = "ceremony",
         name = "الحفل",

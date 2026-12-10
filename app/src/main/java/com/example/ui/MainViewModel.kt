@@ -380,6 +380,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** [onDone] runs when the refresh has really finished (success or not), so a screen can stop its spinner then. */
+    /** Several committees' next administrative step at once (from the committees list); then the lists reload. */
+    fun lifecycleSteps(steps: List<Pair<String, String>>, onDone: (Int) -> Unit) {
+        viewModelScope.launch {
+            var ok = 0
+            var lastError: String? = null
+            for ((id, to) in steps) {
+                try {
+                    OnlineApi.lifecycleStep(id, to); ok++
+                } catch (e: OnlineApi.ApiFailure) {
+                    lastError = e.message
+                } catch (_: Exception) {
+                    lastError = "تعذر الاتصال بالخادم"
+                }
+            }
+            refreshFromServer(force = true)
+            showMessage(
+                if (ok == steps.size) "تمت الخطوة في كل اللجان المختارة ($ok)"
+                else "اتنفذت في $ok من ${steps.size}" + (lastError?.let { ": $it" } ?: "")
+            )
+            onDone(ok)
+        }
+    }
+
     fun syncNow(onDone: () -> Unit = {}) {
         viewModelScope.launch {
             val ok = refreshFromServer(force = true)

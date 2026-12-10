@@ -78,7 +78,7 @@ class ReportSheetsTest {
     @Test
     fun ceremonyStatusReportsSplitByTheCeremonyStageWithTheSheetDataAndATotal() {
         var all = StagesMap()
-        listOf("registration", "exam", "scoring", "aggregation", "review", "sheet", "accreditation", "announcement", "ceremony")
+        listOf("registration", "exam", "scoring", "aggregation", "review", "sheet", "accreditation", "announcement", "filling", "ceremony")
             .forEach { all = all.updateStage(it, true) }
         val committees = listOf(
             committee("held", 5, all) {

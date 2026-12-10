@@ -71,6 +71,7 @@ object V2Stages {
         "sheet" to "كتابة الكشف",
         "accreditation" to "الاعتماد",
         "announcement" to "إعلان النتيجة",
+        "filling" to "التعبئة",
         "ceremony" to "الحفل"
     )
 
@@ -79,7 +80,7 @@ object V2Stages {
         EXAM("في انتظار الامتحان", setOf("registration", "exam")),
         SCORING("التصحيح والتجميع", setOf("scoring", "aggregation", "review")),
         SHEET("الكشف والاعتماد", setOf("sheet", "accreditation", "announcement")),
-        CEREMONY("الحفل", setOf("ceremony"))
+        CEREMONY("الحفل", setOf("filling", "ceremony"))
     }
 
     /** null when every stage is done. */

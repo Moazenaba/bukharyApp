@@ -64,7 +64,7 @@ class OverdueTest {
 
     @Test
     fun theCeremonyIsLateOnlyAfterItsOwnDate() {
-        fun waiting(date: String) = c("c1", 8, "2026-10-01") { copy(ceremonyDetails = CeremonyDetails(date = date)) }
+        fun waiting(date: String) = c("c1", 9, "2026-10-01") { copy(ceremonyDetails = CeremonyDetails(date = date)) }
         assertTrue(late(listOf(waiting("2026-11-20"))).isEmpty())
         val x = late(listOf(waiting("2026-11-11"))).single()
         assertEquals("ceremony", x.stage)
@@ -76,7 +76,7 @@ class OverdueTest {
 
     @Test
     fun aFinishedCommitteeIsNeverLateMostLateFirst() {
-        val list = late(listOf(c("c1", 9, "2026-01-01"), c("c2", 2, "2026-11-09"), c("c3", 2, "2026-10-01")))
+        val list = late(listOf(c("c1", 10, "2026-01-01"), c("c2", 2, "2026-11-09"), c("c3", 2, "2026-10-01")))
         assertEquals(listOf("c3", "c2"), list.map { it.committee.id })
     }
 }

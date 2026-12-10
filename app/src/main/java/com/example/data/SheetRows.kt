@@ -14,10 +14,10 @@ object SheetRules {
     private fun anyDone(c: Committee, keys: List<String>) = keys.any { c.stages.getStage(it).completed }
 
     fun delivered(c: Committee) = c.receivedByAssistant?.status == "received" ||
-        anyDone(c, listOf("exam", "scoring", "aggregation", "review", "sheet", "accreditation", "announcement", "ceremony"))
-    fun corrected(c: Committee) = anyDone(c, listOf("scoring", "aggregation", "review", "sheet", "accreditation", "announcement", "ceremony"))
-    fun reviewed(c: Committee) = anyDone(c, listOf("review", "sheet", "accreditation", "announcement", "ceremony"))
-    fun announced(c: Committee) = anyDone(c, listOf("announcement", "ceremony"))
+        anyDone(c, listOf("exam", "scoring", "aggregation", "review", "sheet", "accreditation", "announcement", "filling", "ceremony"))
+    fun corrected(c: Committee) = anyDone(c, listOf("scoring", "aggregation", "review", "sheet", "accreditation", "announcement", "filling", "ceremony"))
+    fun reviewed(c: Committee) = anyDone(c, listOf("review", "sheet", "accreditation", "announcement", "filling", "ceremony"))
+    fun announced(c: Committee) = anyDone(c, listOf("announcement", "filling", "ceremony"))
     fun ceremony(c: Committee) = c.stages.ceremony.completed
 
     /** «المكان» of a committee: the sheikh's place stored on the committee, else its branch. */
