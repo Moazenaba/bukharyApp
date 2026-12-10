@@ -115,7 +115,8 @@ fun CommitteeDetailModal(
     onSaveStaff: (List<String>) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    var activeTab by remember { mutableIntStateOf(initialTab) } // 0: Stepper, 1: Assistant & Exam, 2: Scoring & Aggregation, 3: Ceremony
+    // Grading is done on paper: the scoring (2) and sheet (5) forms are not offered; a request for them opens the stages.
+    var activeTab by remember { mutableIntStateOf(if (initialTab == 2 || initialTab == 5) 0 else initialTab) } // 0: Stepper, 1: Assistant & Exam, 3: Ceremony
 
     // Assistant handover state
     var asstPhone by remember { mutableStateOf(committee.receivedByAssistant?.phone ?: currentUser?.phone ?: "") }
@@ -266,8 +267,6 @@ fun CommitteeDetailModal(
                 listOf(
                     0 to "المراحل التسع 📌",
                     1 to "الاستلام والجاهزية 🤝",
-                    2 to "التصحيح والتجميع ✏️",
-                    5 to "كشف الدرجات 🟣",
                     3 to "حفل التكريم 🎓",
                     COMMITTEE_DATA_TAB to "تعديل بيانات اللجنة"
                 ).forEach { (idx, title) ->
