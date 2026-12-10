@@ -192,5 +192,8 @@ data class Committee(
     /** Committee heads and sheikhs assigned to this committee. */
     val staff: List<CommitteeStaff> = emptyList(),
     /** The administrative step (server `lifecycle`: draft … ceremony_done); set by the server only. */
-    val lifecycle: String = "active"
+    val lifecycle: String = "active",
+    /** Students of the oral exam and of the written one (the total is [studentsCount]); null when not given. */
+    val oralStudentsCount: Int? = null,
+    val writtenStudentsCount: Int? = null
 )

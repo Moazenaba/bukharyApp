@@ -47,3 +47,12 @@ class BulkStagesTest {
         assertEquals("observed", BulkStages.nextStep("??")?.first)
     }
 }
+
+class StudentCountsTest {
+    @Test
+    fun `empty counts are named, filled ones are not`() {
+        assertEquals(listOf("الشفوي", "التحريري"), StudentCounts.missing("", " "))
+        assertEquals(listOf("التحريري"), StudentCounts.missing("12", ""))
+        assertEquals(emptyList<String>(), StudentCounts.missing("0", "3"))
+    }
+}

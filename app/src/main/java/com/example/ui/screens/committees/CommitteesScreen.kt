@@ -16,6 +16,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.minimumInteractiveComponentSize
 import android.content.Intent
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material.icons.automirrored.filled.MenuBook
@@ -619,7 +621,10 @@ fun AddCommitteeDialog(
     var sheikhName by remember { mutableStateOf("") }
     var sheikhPhone by remember { mutableStateOf("") }
     var sheikhCountry by remember { mutableStateOf("") }
-    var studentsCount by remember { mutableStateOf("") }
+    var oralCount by remember { mutableStateOf("") }
+    var writtenCount by remember { mutableStateOf("") }
+    // Asked on each save with an empty count: «تمام» saves it as 0.
+    var emptyCounts by remember { mutableStateOf<List<String>?>(null) }
     var questionsCount by remember { mutableIntStateOf(5) }
     var isWomen by remember { mutableStateOf(false) }
     var examDate by remember { mutableStateOf("") }
@@ -721,9 +726,15 @@ fun AddCommitteeDialog(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
-                        studentsCount, { studentsCount = it.filter(Char::isDigit) }, label = { Text("عدد الطلاب") }, singleLine = true, modifier = Modifier.weight(1f),
+                        oralCount, { oralCount = it.filter(Char::isDigit); emptyCounts = null }, label = { Text("عدد طلاب الشفوي") }, singleLine = true, modifier = Modifier.weight(1f),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next)
                     )
+                    OutlinedTextField(
+                        writtenCount, { writtenCount = it.filter(Char::isDigit); emptyCounts = null }, label = { Text("عدد طلاب التحريري") }, singleLine = true, modifier = Modifier.weight(1f),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         questionsCount.toString(), { questionsCount = it.filter(Char::isDigit).toIntOrNull()?.coerceIn(1, 30) ?: 1 },
                         label = { Text("عدد الأسئلة") }, singleLine = true, modifier = Modifier.weight(1f),
@@ -757,10 +768,23 @@ fun AddCommitteeDialog(
             if (problem != null) {
                 Text(problem, color = tFg(Color(0xFFB91C1C)), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 6.dp))
             }
+            emptyCounts?.let { m ->
+                Text(
+                    "عدد طلاب ${m.joinToString(" و")} فاضي. لو دوست «تمام» هيتسجّل صفر، أو اكتبه وبعدين احفظ.",
+                    color = tFg(com.example.ui.theme.PriorityHighText), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }
+                )
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Button(
                 enabled = problem == null,
-                onClick = {
+                onClick = save@{
+                    val missing = StudentCounts.missing(oralCount, writtenCount)
+                    if (missing.isNotEmpty() && emptyCounts == null) { emptyCounts = missing; return@save }
+                    emptyCounts = null
+                    val oral = oralCount.toIntOrNull() ?: 0
+                    val written = writtenCount.toIntOrNull() ?: 0
+                    oralCount = oral.toString(); writtenCount = written.toString()
                     val finalMembers = members.map { it.trim() }.filter { it.isNotEmpty() }
                     // Stages before the chosen current stage are completed, as on the web; the server stamps the time.
                     val order = listOf("exam", "scoring", "aggregation", "review", "sheet", "accreditation", "announcement", "ceremony")
@@ -782,7 +806,9 @@ fun AddCommitteeDialog(
                         sheikhName = sheikhName.trim(),
                         sheikhPhone = sheikhPhone.trim(),
                         sheikhCountry = sheikhCountry.trim(),
-                        studentsCount = studentsCount.toIntOrNull() ?: 0,
+                        studentsCount = oral + written,
+                        oralStudentsCount = oral,
+                        writtenStudentsCount = written,
                         isWomenCommittee = isWomen,
                         examDate = examDate.ifBlank { null },
                         courseId = courseId,
@@ -805,7 +831,7 @@ fun AddCommitteeDialog(
                     onSave(newCommittee)
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = tBg(Primary700), contentColor = Color.White)
-            ) { Text("حفظ وتسجيل اللجنة") }
+            ) { Text(if (emptyCounts != null) "تمام، سجّله صفر" else "حفظ وتسجيل اللجنة") }
             TextButton(onClick = onDismiss) { Text("إلغاء") }
             }
           }

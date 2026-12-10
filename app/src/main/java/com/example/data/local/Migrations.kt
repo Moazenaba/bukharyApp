@@ -131,6 +131,8 @@ object Migrations {
     val MIGRATION_7_8 = object : Migration(7, 8) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("ALTER TABLE `committees` ADD COLUMN `lifecycle` TEXT")
+            db.execSQL("ALTER TABLE `committees` ADD COLUMN `oralStudentsCount` INTEGER")
+            db.execSQL("ALTER TABLE `committees` ADD COLUMN `writtenStudentsCount` INTEGER")
         }
     }
 
