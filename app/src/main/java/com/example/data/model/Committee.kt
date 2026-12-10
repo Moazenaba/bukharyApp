@@ -190,5 +190,7 @@ data class Committee(
     /** Server version; sent back on save so a stale edit is refused instead of overwriting newer data. */
     val updatedAt: String? = null,
     /** Committee heads and sheikhs assigned to this committee. */
-    val staff: List<CommitteeStaff> = emptyList()
+    val staff: List<CommitteeStaff> = emptyList(),
+    /** The administrative step (server `lifecycle`: draft … ceremony_done); set by the server only. */
+    val lifecycle: String = "active"
 )

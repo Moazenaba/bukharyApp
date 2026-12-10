@@ -415,7 +415,7 @@ fun V2CommitteeListScreen(data: V2Data, actions: V2Actions, onOpen: (String) -> 
     var addingCommittee by remember { mutableStateOf(false) }
     val canCreate = !mineOnly && Permissions.can("committees.create")
     // An admin can pick several committees and complete the stage each one is at, in one go (with undo).
-    val canBulk = !mineOnly && com.example.domain.v2.V2Tools.isAdmin(data.user.role.roleKey)
+    val canBulk = !mineOnly && (com.example.domain.v2.V2Tools.isAdmin(data.user.role.roleKey) || Permissions.can("lifecycle.manager"))
     var picking by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf(setOf<String>()) }
     var confirmBulk by remember { mutableStateOf(false) }
@@ -476,7 +476,7 @@ fun V2CommitteeListScreen(data: V2Data, actions: V2Actions, onOpen: (String) -> 
             if (canBulk) item(key = "bulk") {
                 if (!picking) V2Button("تحديد أكتر من لجنة", { picking = true; picked = emptySet() }, Modifier.fillMaxWidth(), kind = V2ButtonKind.SOLID, icon = Icons.Default.CheckCircle)
                 else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    V2Button("إتمام المرحلة (${picked.size})", { if (picked.isNotEmpty()) confirmBulk = true }, Modifier.weight(1f), kind = V2ButtonKind.CTA)
+                    V2Button("تنفيذ (${picked.size})", { if (picked.isNotEmpty()) confirmBulk = true }, Modifier.weight(1f), kind = V2ButtonKind.CTA)
                     V2Button(if (picked.size == shown.size) "إلغاء الكل" else "الكل", { picked = if (picked.size == shown.size) emptySet() else shown.map { it.id }.toSet() }, Modifier.weight(0.6f), kind = V2ButtonKind.SOLID)
                     V2Button("خروج", { picking = false; picked = emptySet() }, Modifier.weight(0.6f), kind = V2ButtonKind.SOLID)
                 }
@@ -488,28 +488,45 @@ fun V2CommitteeListScreen(data: V2Data, actions: V2Actions, onOpen: (String) -> 
         }
     }
     if (confirmBulk) {
-        val targets = BulkStages.plan(data.committees.filter { it.id in picked }) { key, id -> Permissions.canOn(BulkStages.right(key), id) }
+        val chosen = data.committees.filter { it.id in picked }
+        val stages = BulkStages.plan(chosen) { key, id -> Permissions.canOn(BulkStages.right(key), id) }
+        val steps = BulkStages.planSteps(chosen) { by -> Permissions.can(if (by == "admin") "lifecycle.admin" else "lifecycle.manager") }
+        // One label when every picked committee is at the same administrative step («تفعيل»), else a general one.
+        val stepLabel = steps.map { it.second.second }.distinct().singleOrNull() ?: "الخطوة الإدارية التالية"
+        fun count(n: Int) = v2Count(n, "لجنة واحدة", "لجنتين", "لجان", "لجنة")
+        fun done() { confirmBulk = false; picking = false; picked = emptySet() }
         AlertDialog(
             onDismissRequest = { confirmBulk = false },
-            title = { Text("إتمام المرحلة الحالية؟", style = V2Type.heading) },
+            title = { Text("تنفيذ على ${count(picked.size)}", style = V2Type.heading) },
             text = {
-                Text(
-                    if (targets.isEmpty()) "اللجان المختارة مفيهاش مرحلة تقدر تتمها."
-                    else "هتتم المرحلة اللي واقفة عندها كل لجنة من ${v2Count(targets.size, "لجنة واحدة", "لجنتين", "لجان", "لجنة")}، ويتسجّل باسمك." +
-                        (if (targets.size < picked.size) " (${picked.size - targets.size} مش هتتغير)" else ""),
-                    style = V2Type.body
-                )
-            },
-            confirmButton = {
-                TextButton(enabled = targets.isNotEmpty(), onClick = {
-                    confirmBulk = false; picking = false; picked = emptySet()
-                    targets.forEach { (c, key) -> actions.setStage(c, key, true) }
-                    undo.offer("تم إتمام المرحلة في ${v2Count(targets.size, "لجنة واحدة", "لجنتين", "لجان", "لجنة")}") {
-                        targets.forEach { (c, key) -> actions.setStage(c, key, false) }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (stages.isEmpty() && steps.isEmpty()) Text("اللجان المختارة مفيهاش حاجة تقدر تنفذها.", style = V2Type.body)
+                    V2Group {
+                        if (steps.isNotEmpty()) V2Row(
+                            stepLabel, "في ${count(steps.size)}" + (if (steps.size < picked.size) " (${picked.size - steps.size} مش هتتغير)" else ""),
+                            mark = { V2Mark(icon = Icons.Default.CheckCircle) },
+                            onClick = {
+                                done()
+                                actions.lifecycleSteps(steps.map { (c, s) -> c.id to s.first }) { }
+                            }
+                        )
+                        if (steps.isNotEmpty() && stages.isNotEmpty()) V2Divider()
+                        if (stages.isNotEmpty()) V2Row(
+                            "إتمام المرحلة الحالية", "في ${count(stages.size)}" + (if (stages.size < picked.size) " (${picked.size - stages.size} مش هتتغير)" else ""),
+                            mark = { V2Mark(icon = Icons.Default.CheckCircle) },
+                            onClick = {
+                                done()
+                                stages.forEach { (c, key) -> actions.setStage(c, key, true) }
+                                undo.offer("تم إتمام المرحلة في ${count(stages.size)}") {
+                                    stages.forEach { (c, key) -> actions.setStage(c, key, false) }
+                                }
+                            }
+                        )
                     }
-                }) { Text("إتمام", style = V2Type.bodyStrong) }
+                    Text("كل خطوة بتتسجّل باسمك.", style = V2Type.small, color = LocalV2.current.muted)
+                }
             },
-            dismissButton = { TextButton(onClick = { confirmBulk = false }) { Text("إلغاء", style = V2Type.body) } }
+            confirmButton = { TextButton(onClick = { confirmBulk = false }) { Text("إلغاء", style = V2Type.body) } }
         )
     }
     if (addingCommittee) {

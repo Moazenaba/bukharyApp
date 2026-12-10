@@ -154,6 +154,8 @@ class V2Actions(
     val selectCourse: (String?) -> Unit,
     val v2Theme: (String) -> Unit = {},
     val v2FontScale: (Float) -> Unit = {},
+    /** Takes each (committeeId, step) on the server, then syncs; told how many went through. */
+    val lifecycleSteps: (List<Pair<String, String>>, (Int) -> Unit) -> Unit = { _, done -> done(0) },
     /** Saves changes to an existing user or creates a new one (roles, permissions, scopes, profiles). */
     val saveUser: (body: Map<String, Any?>, successMsg: String, done: (Boolean) -> Unit) -> Unit = { _, _, d -> d(false) },
     val deleteUser: (StaffUserDto) -> Unit = {},

@@ -60,15 +60,7 @@ import kotlinx.coroutines.launch
 object FlowSteps {
     data class Step(val key: String, val label: String, val by: String?)
 
-    val all = listOf(
-        Step("draft", "إنشاء", null),
-        Step("sent_to_manager", "إرسال للمدير", "admin"),
-        Step("observers_open", "السماح بالمراقبين", "admin"),
-        Step("active", "تفعيل", "manager"),
-        Step("observed", "تمت المراقبة", "manager"),
-        Step("accredited", "الاعتماد", "admin"),
-        Step("ceremony_done", "تمت الحفلة", "manager"),
-    )
+    val all = com.example.domain.BulkStages.LIFECYCLE.map { (key, label, by) -> Step(key, label, by) }
 
     fun index(key: String?): Int = all.indexOfFirst { it.key == (key ?: "active") }.coerceAtLeast(0)
 

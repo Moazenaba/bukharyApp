@@ -92,7 +92,9 @@ data class CommitteeEntity(
     /** Committee heads and sheikhs on the committee (from the server, read-only here). */
     val staff: List<CommitteeStaff> = emptyList(),
     /** Exam day (YYYY-MM-DD); "" clears it on the server, null leaves it as it is. */
-    val examDate: String? = null
+    val examDate: String? = null,
+    /** The administrative step; null on rows saved before version 8 (read as «active»). */
+    val lifecycle: String? = null
 ) {
     fun toDomain() = Committee(
         id = id,
@@ -120,7 +122,8 @@ data class CommitteeEntity(
         createdDate = createdDate,
         createdAtTime = createdAtTime,
         updatedAt = updatedAt,
-        staff = staff
+        staff = staff,
+        lifecycle = lifecycle ?: "active"
     )
 
     companion object {
@@ -150,7 +153,8 @@ data class CommitteeEntity(
             createdDate = model.createdDate,
             createdAtTime = model.createdAtTime,
             updatedAt = model.updatedAt,
-            staff = model.staff
+            staff = model.staff,
+            lifecycle = model.lifecycle
         )
     }
 }
