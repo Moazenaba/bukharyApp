@@ -64,7 +64,7 @@ class OverdueTest {
 
     @Test
     fun theCeremonyIsLateOnlyAfterItsOwnDate() {
-        fun waiting(date: String) = c("c1", 8, "2026-10-01") { copy(ceremonyDetails = CeremonyDetails(date = date)) }
+        fun waiting(date: String) = c("c1", 9, "2026-10-01") { copy(ceremonyDetails = CeremonyDetails(date = date)) }
         assertTrue(late(listOf(waiting("2026-11-20"))).isEmpty())
         val x = late(listOf(waiting("2026-11-11"))).single()
         assertEquals("ceremony", x.stage)
