@@ -570,7 +570,6 @@ class MainActivity : ComponentActivity() {
                             }
                             }
                         }
-                        }
                     }
                 }
                 com.example.ui.components.UpdatedBanner(visible = justUpdated.value, onDismiss = { justUpdated.value = false })
