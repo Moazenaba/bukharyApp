@@ -5,6 +5,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Info
@@ -542,6 +543,16 @@ fun V2PeopleScreen(data: V2Data, actions: V2Actions, tools: Set<V2Tool>) {
     val canReadProfiles = Permissions.can("profiles.read")
     val canWriteProfiles = Permissions.can("profiles.write")
     val isSuperAdmin = Permissions.role == "super_admin"
+    // Last seen, version and notifications per person, refreshed every 30 seconds while this list is open.
+    val canPresence = Permissions.can("people.presence")
+    var presence by remember { mutableStateOf<Map<String, com.example.data.remote.OnlineApi.Presence>>(emptyMap()) }
+    var presenceOf by remember { mutableStateOf<StaffUserDto?>(null) }
+    LaunchedEffect(canPresence) {
+        while (canPresence) {
+            runCatching { com.example.data.remote.OnlineApi.presence() }.getOrNull()?.let { presence = it }
+            delay(30_000)
+        }
+    }
     // Oldest first: the one waiting longest is the one to answer first.
     val requests = data.staff.filter { it.status == "pending" && it.role != "super_admin" }.sortedBy { it.createdAt }
     // Everyone the server sends, except people still waiting (they are above): approved, and also those who were declined or paused.
@@ -616,9 +627,17 @@ fun V2PeopleScreen(data: V2Data, actions: V2Actions, tools: Set<V2Tool>) {
                     val canEditThisUser = (canManage || canGrant) && (isSuperAdmin || u.role != "super_admin")
                     V2Row(
                         title = u.name,
-                        subtitle = listOfNotNull(roleName(u.role), committees, permsNote, if (u.status == "approved") null else "غير مفعّل").joinToString(" · "),
+                        subtitle = listOfNotNull(
+                            roleName(u.role), committees, permsNote, if (u.status == "approved") null else "غير مفعّل",
+                            if (canPresence) presenceLine(presence[u.id]) else null
+                        ).joinToString(" · "),
                         mark = { V2Avatar(u.name) },
-                        trailing = { if (u.phone.isNotBlank()) V2CallButton(u.name) { V2Intents.call(context, u.phone) } },
+                        trailing = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (canPresence) V2PresenceDot(presence[u.id], u.name) { presenceOf = u }
+                                if (u.phone.isNotBlank()) V2CallButton(u.name) { V2Intents.call(context, u.phone) }
+                            }
+                        },
                         onClick = if (canEditThisUser) ({ editingUser = u }) else null,
                         actionLabel = "تعديل الدور والصلاحيات"
                     )
@@ -650,6 +669,7 @@ fun V2PeopleScreen(data: V2Data, actions: V2Actions, tools: Set<V2Tool>) {
             onDelete = { u -> actions.deleteUser(u) }
         )
     }
+    presenceOf?.let { u -> V2PresenceDialog(u.name, u.id, presence[u.id]) { presenceOf = null } }
     if (showRolesAndProfiles) {
         V2RolesGuideDialog(onDismiss = { showRolesAndProfiles = false })
     }
@@ -833,6 +853,7 @@ private fun V2AccountRows(data: V2Data, actions: V2Actions) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var choosingTheme by remember { mutableStateOf(false) }
+    var choosingFont by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
     // A tap on sync shows a spinner for a moment, so it never looks like nothing happened.
     var syncing by remember { mutableStateOf(false) }
@@ -849,6 +870,8 @@ private fun V2AccountRows(data: V2Data, actions: V2Actions) {
         val theme = com.example.domain.v2.V2Themes.ALL.firstOrNull { it.key == data.themeKey }
         V2Row("الألوان", theme?.name ?: "تلقائي (حسب الموبايل)", mark = { V2Mark(icon = Icons.Default.DarkMode) },
             trailing = { theme?.let { V2Swatch(it) } }, onClick = { choosingTheme = true })
+        V2Divider()
+        V2Row("حجم الخط", fontScaleName(data.fontScale), mark = { V2Mark(icon = Icons.Default.TextFields) }, onClick = { choosingFont = true })
         V2Divider()
         V2Row("مزامنة الآن", if (data.isOnline) null else "بدون اتصال", mark = { V2Mark(icon = Icons.Default.Sync) },
             trailing = { if (syncing) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = LocalV2.current.muted) },
@@ -889,6 +912,22 @@ private fun V2AccountRows(data: V2Data, actions: V2Actions) {
             text = { Text("هتحتاج رقم الموبايل وكلمة المرور لكي تدخل تاني.", style = V2Type.body) },
             confirmButton = { TextButton(onClick = { leaving = false; actions.logout() }) { Text("خروج", style = V2Type.bodyStrong, color = LocalV2.current.brick) } },
             dismissButton = { TextButton(onClick = { leaving = false }) { Text("رجوع", style = V2Type.body) } }
+        )
+    }
+    if (choosingFont) {
+        AlertDialog(
+            onDismissRequest = { choosingFont = false },
+            title = { Text("حجم الخط", style = V2Type.heading) },
+            text = {
+                Column {
+                    FONT_SCALES.forEach { (f, name) ->
+                        val on = kotlin.math.abs(f - data.fontScale) < 0.01f
+                        V2Row(name, onClick = { actions.v2FontScale(f); choosingFont = false }, selected = on,
+                            mark = { Icon(if (on) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked, null) })
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { choosingFont = false }) { Text("إغلاق", style = V2Type.body) } }
         )
     }
     if (choosingTheme) {
@@ -1377,3 +1416,8 @@ fun V2CallButton(name: String, onCall: () -> Unit) {
         contentAlignment = Alignment.Center
     ) { Icon(Icons.Default.Phone, null, tint = p.ink, modifier = Modifier.size(20.dp)) }
 }
+
+/** The text sizes offered in «حجم الخط»: a multiplier on top of the phone's own font size. */
+internal val FONT_SCALES = listOf(1f to "عادي", 1.15f to "كبير", 1.3f to "كبير جدًا")
+
+internal fun fontScaleName(f: Float): String = FONT_SCALES.firstOrNull { kotlin.math.abs(it.first - f) < 0.01f }?.second ?: "عادي"

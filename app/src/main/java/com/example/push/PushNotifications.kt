@@ -170,6 +170,16 @@ class BukhariMessagingService : FirebaseMessagingService() {
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
+        // The administration's notification test: shown like any notice, and answered so they see «وصل ✓».
+        if (message.data["kind"] == "push_test") {
+            PushNotifications.show(this, message.data["title"] ?: "إشعار تجربة", message.data["body"].orEmpty(), "info", null)
+            val testId = message.data["testId"].orEmpty()
+            if (testId.isNotBlank() && !SessionManager.get(applicationContext).refreshToken.isNullOrBlank()) {
+                com.example.monitor.ClientInfo.refresh(applicationContext)
+                com.example.data.remote.ApiClient.send("POST", "api/monitor/test-ack", "{\"testId\":\"$testId\"}")
+            }
+            return
+        }
         val title = message.notification?.title ?: message.data["title"] ?: return
         val body = message.notification?.body ?: message.data["body"] ?: ""
         PushNotifications.show(this, title, body, message.data["type"] ?: "info", message.data["committeeId"])

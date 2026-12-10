@@ -115,8 +115,13 @@ data class V2Data(
     val today: String,
     /** The chosen colour theme (V2Themes key, or "auto"). */
     val themeKey: String = "auto",
+    val fontScale: Float = 1f,
     val profiles: List<PermissionProfileDto> = emptyList(),
-    val allCommittees: List<Committee> = committees
+    val allCommittees: List<Committee> = committees,
+    /** The status dot: the server's last answer and whether the data is current (com.example.monitor.Health). */
+    val health: com.example.monitor.Health = com.example.monitor.Health.GREEN,
+    val lastContactAt: Long = 0L,
+    val unsent: Int = 0
 )
 
 /** Everything the new screens can do; each goes through the same view model calls the classic app uses. */
@@ -146,6 +151,7 @@ class V2Actions(
     val setStage: (Committee, stageKey: String, done: Boolean) -> Unit = { _, _, _ -> },
     val selectCourse: (String?) -> Unit,
     val v2Theme: (String) -> Unit = {},
+    val v2FontScale: (Float) -> Unit = {},
     /** Saves changes to an existing user or creates a new one (roles, permissions, scopes, profiles). */
     val saveUser: (body: Map<String, Any?>, successMsg: String, done: (Boolean) -> Unit) -> Unit = { _, _, d -> d(false) },
     val deleteUser: (StaffUserDto) -> Unit = {},
@@ -221,6 +227,10 @@ fun V2Shell(
             title = title,
             unread = unread,
             isOnline = data.isOnline,
+            health = data.health,
+            lastContactAt = data.lastContactAt,
+            unsent = data.unsent,
+            onRefresh = { actions.sync {} },
             onBack = when {
                 open != null -> onCloseCommittee
                 page != null -> ({ page = null })
@@ -339,8 +349,13 @@ enum class V2Filter(val label: String) {
 }
 
 @Composable
-private fun V2Header(hello: String, title: String, unread: Int, isOnline: Boolean, onBack: (() -> Unit)?, onBell: () -> Unit) {
+private fun V2Header(
+    hello: String, title: String, unread: Int, isOnline: Boolean, onBack: (() -> Unit)?, onBell: () -> Unit,
+    health: com.example.monitor.Health = com.example.monitor.Health.GREEN, lastContactAt: Long = 0L, unsent: Int = 0, onRefresh: () -> Unit = {}
+) {
     val p = LocalV2.current
+    var explain by remember { mutableStateOf(false) }
+    if (explain) V2HealthDialog(health, lastContactAt, unsent, onRefresh) { explain = false }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
     Row(
         Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 14.dp, bottom = 10.dp),
@@ -354,9 +369,12 @@ private fun V2Header(hello: String, title: String, unread: Int, isOnline: Boolea
             ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع", tint = p.ink) }
         }
         Column(Modifier.weight(1f)) {
-            Text(
-                hello, style = V2Type.small, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                V2HealthDot(health) { explain = true }
+                Text(
+                    hello, style = V2Type.small, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+            }
             Text(title, style = V2Type.title, color = p.ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
         }
         Box(
@@ -410,4 +428,54 @@ private fun V2TabBar(tabs: List<V2Tab>, current: V2Tab, onSelect: (V2Tab) -> Uni
             }
         }
     }
+}
+
+
+/** Green: connected and current. Amber: connected, data not fully current. Red: no connection to the server. */
+@Composable
+private fun V2HealthDot(health: com.example.monitor.Health, onClick: () -> Unit) {
+    val color = when (health) {
+        com.example.monitor.Health.GREEN -> androidx.compose.ui.graphics.Color(0xFF16A34A)
+        com.example.monitor.Health.AMBER -> androidx.compose.ui.graphics.Color(0xFFF59E0B)
+        com.example.monitor.Health.RED -> androidx.compose.ui.graphics.Color(0xFFDC2626)
+    }
+    // The dot is small; the touch area around it is finger-sized.
+    Box(
+        Modifier.size(48.dp).clip(CircleShape)
+            .clickable(role = Role.Button, onClickLabel = "حالة الاتصال", onClick = onClick)
+            .semantics { contentDescription = "حالة الاتصال: ${health.label}" },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(Modifier.size(12.dp).clip(CircleShape).background(color))
+    }
+}
+
+@Composable
+private fun V2HealthDialog(health: com.example.monitor.Health, lastContactAt: Long, unsent: Int, onRefresh: () -> Unit, onDismiss: () -> Unit) {
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1000); now = System.currentTimeMillis() } }
+    val ago = if (lastContactAt == 0L) "لسه ما اتواصلش" else {
+        val s = ((now - lastContactAt) / 1000).coerceAtLeast(0)
+        when { s < 60 -> "من $s ثانية"; s < 3600 -> "من ${s / 60} دقيقة"; else -> "من ${s / 3600} ساعة" }
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(health.label, style = V2Type.heading) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("آخر تواصل مع الخادم: $ago", style = V2Type.body)
+                if (unsent > 0) Text("فيه $unsent تعديل لسه ما اتبعتش، هيتبعت أول ما الاتصال يرجع.", style = V2Type.body)
+                Text(
+                    when (health) {
+                        com.example.monitor.Health.GREEN -> "التطبيق متصل والبيانات حديثة. لو إشعار ما وصلكش والنقطة خضرا، بلّغ الإدارة."
+                        com.example.monitor.Health.AMBER -> "الخادم بيرد، بس آخر تحديث للبيانات ما كملش. اضغط «تحديث الآن»."
+                        com.example.monitor.Health.RED -> "مفيش نت أو الخادم مش بيرد. البيانات اللي قدامك آخر نسخة اتحفظت على الموبايل."
+                    },
+                    style = V2Type.small
+                )
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { onRefresh(); onDismiss() }) { Text("تحديث الآن", style = V2Type.bodyStrong) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("تمام", style = V2Type.body) } }
+    )
 }

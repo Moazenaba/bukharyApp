@@ -117,6 +117,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val lastSyncOk: StateFlow<Boolean> = _lastSyncOk.asStateFlow()
 
     /** Writes on this device that have not reached the server (shown at sign-in and before logout). */
+    // ------------------------------------------------------------------ the status dot (com.example.monitor.Health)
+    private val _health = MutableStateFlow(com.example.monitor.Health.RED)
+    val health: StateFlow<com.example.monitor.Health> = _health.asStateFlow()
+    @Volatile private var lastPingOkAt = 0L
+    @Volatile private var lastPingFailed = false
+    private val _lastPingOkAt = MutableStateFlow(0L)
+    /** When the server last answered (for «آخر تواصل من 5 ثواني»). */
+    val lastContactAt: StateFlow<Long> = _lastPingOkAt.asStateFlow()
+
+    /**
+     * A few bytes to the server (GET /api/monitor/ping, which writes nothing more than once a minute): it lights
+     * the dot, tells the administration this person was seen, and sends any waiting error log.
+     */
+    fun ping() {
+        if (!_isLoggedIn.value) return
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val r = ApiClient.send("GET", "api/monitor/ping", null)
+            // Any answer below 500 means the server is reachable (an older server answers 404).
+            val ok = r.code != null && r.code < 500
+            if (ok) { lastPingOkAt = System.currentTimeMillis(); _lastPingOkAt.value = lastPingOkAt }
+            lastPingFailed = !ok
+            recomputeHealth()
+            if (ok && com.example.monitor.AppLog.hasPending()) com.example.monitor.AppLog.flush()
+        }
+    }
+
+    fun recomputeHealth() {
+        _health.value = com.example.monitor.Health.of(
+            _isNetworkAvailable.value, lastPingOkAt, lastPingFailed, _lastSyncOk.value, _unsentCount.value, System.currentTimeMillis()
+        )
+    }
+
     private val _unsentCount = MutableStateFlow(0)
     val unsentCount: StateFlow<Int> = _unsentCount.asStateFlow()
 
@@ -209,12 +241,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             _isNetworkAvailable.value = true
+            ping()
             // Deliver writes made offline as soon as the connection returns.
             if (_isLoggedIn.value) viewModelScope.launch { refreshFromServer() }
         }
 
         override fun onLost(network: Network) {
             _isNetworkAvailable.value = connectivity.activeNetwork != null
+            recomputeHealth()
         }
     }
 
@@ -228,6 +262,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             networkCallback
         )
         _isNetworkAvailable.value = connectivity.activeNetwork != null
+        // Reminders for the person's own exams and ceremonies follow the committees (re-planned when they change).
+        viewModelScope.launch {
+            combine(allCommittees, _currentUser) { list, me -> list to me?.id }
+                .collect { (list, me) -> if (me != null && list.isNotEmpty()) com.example.reminders.ExamReminders.schedule(getApplication(), list, me) }
+        }
+        // The dot follows the network, the last sync and the edits still waiting, whenever any of them changes.
+        viewModelScope.launch { combine(_isNetworkAvailable, _lastSyncOk, _unsentCount) { _, _, _ -> }.collect { recomputeHealth() } }
 
         viewModelScope.launch {
             // Restore the session before syncing so requests carry the saved token.
@@ -312,6 +353,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _unsentCount.value = repository.unsentCount()
             val syncSuccess = result.online && status.pendingWrites == 0
             _lastSyncOk.value = syncSuccess
+            recomputeHealth()
+            if (!result.online) com.example.monitor.AppLog.report("warn", "sync", "تعذرت المزامنة مع الخادم", mapOf("pending" to status.pendingWrites))
             if (syncSuccess) {
                 // Lists that only the management screens use, loaded with the rest like on the web, when they changed.
                 if (changed == null || "books" in changed) try { _books.value = OnlineApi.books() } catch (_: Exception) { }
@@ -536,6 +579,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         closeCommitteeDetail()
         if (revoke) authService.logout(com.example.push.PushNotifications.tokenForLogout(getApplication())) else authService.forgetSession()
         com.example.push.PushNotifications.forget(getApplication())
+        com.example.reminders.ExamReminders.cancelAll(getApplication())
         repository.clearAllData(keepQueue = !discardUnsent)
         // The local copy is gone: the next sign-in loads every list again.
         lastParts = null

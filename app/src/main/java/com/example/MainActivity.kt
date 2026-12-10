@@ -116,12 +116,23 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        // The status dot: a tiny ping every 15 seconds while the app is on screen (nothing in the background).
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                com.example.monitor.ClientInfo.refresh(this@MainActivity)
+                while (true) {
+                    viewModel.ping()
+                    kotlinx.coroutines.delay(15_000)
+                }
+            }
+        }
 
         // The look is decided before the first frame, so a dark phone never flashes the light screens.
         val uiPrefs = getSharedPreferences("bukhari_ui", MODE_PRIVATE)
         val themeMode = androidx.compose.runtime.mutableStateOf(com.example.ui.theme.ThemeMode.fromKey(uiPrefs.getString("theme_mode", null)))
         val shellPref = androidx.compose.runtime.mutableStateOf(com.example.domain.ShellPref.fromKey(uiPrefs.getString("shell_pref", null)))
         val v2Theme = androidx.compose.runtime.mutableStateOf(uiPrefs.getString("v2_theme", null) ?: com.example.domain.v2.V2Themes.AUTO)
+        val fontScale = androidx.compose.runtime.mutableStateOf(uiPrefs.getFloat("font_scale", 1f))
         fun phoneIsDark() =
             (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         com.example.ui.theme.ThemeState.dark = com.example.ui.theme.ThemeMode.isDark(themeMode.value, phoneIsDark())
@@ -443,6 +454,10 @@ class MainActivity : ComponentActivity() {
                             val staffNow by viewModel.staffUsers.collectAsStateWithLifecycle()
                             val staffBusy by viewModel.staffLoading.collectAsStateWithLifecycle()
                             val profilesNow by viewModel.profiles.collectAsStateWithLifecycle()
+                            val baseDensity = androidx.compose.ui.platform.LocalDensity.current
+                            androidx.compose.runtime.CompositionLocalProvider(
+                                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(baseDensity.density, baseDensity.fontScale * fontScale.value)
+                            ) {
                             com.example.ui.v2.V2Theme(theme = v2Spec) {
                                 com.example.ui.v2.V2Shell(
                                     data = com.example.ui.v2.V2Data(
@@ -459,8 +474,12 @@ class MainActivity : ComponentActivity() {
                                         isOnline = isNetworkAvailable && lastSyncOk,
                                         today = com.example.ui.components.Dates.today(),
                                         themeKey = v2Theme.value,
+                                        fontScale = fontScale.value,
                                         profiles = profilesNow,
-                                        allCommittees = allCommittees
+                                        allCommittees = allCommittees,
+                                        health = viewModel.health.collectAsStateWithLifecycle().value,
+                                        lastContactAt = viewModel.lastContactAt.collectAsStateWithLifecycle().value,
+                                        unsent = unsentCount
                                     ),
                                     actions = com.example.ui.v2.V2Actions(
                                         oneTap = { c, step ->
@@ -505,6 +524,10 @@ class MainActivity : ComponentActivity() {
                                             v2Theme.value = key
                                             uiPrefs.edit().putString("v2_theme", key).apply()
                                         },
+                                        v2FontScale = { f ->
+                                            fontScale.value = f
+                                            uiPrefs.edit().putFloat("font_scale", f).apply()
+                                        },
                                         saveUser = { body, msg, done -> viewModel.saveStaffUser(body, msg, done) },
                                         deleteUser = { u -> viewModel.deleteStaffUser(u) },
                                         saveProfile = { p, done -> viewModel.saveProfile(p, done) },
@@ -542,6 +565,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     // No innerPadding: V2 draws its own colours behind the status and navigation bars.
                                 )
+                            }
                             }
                         } else if (useSimple && currentUser != null) {
                             com.example.ui.simple.SimpleShell(
