@@ -398,13 +398,17 @@ private fun AddStaffDialog(committee: Committee, role: String, onDone: () -> Uni
                     ?: java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
                         .apply { timeZone = java.util.TimeZone.getTimeZone("Africa/Cairo") }.format(java.util.Date())
                 val a = OnlineApi.availability(day)
-                val free = a.objs("available").map { Triple(it.str("id"), it.str("name"), "") }
-                val busy = a.objs("busy").map { p ->
+                // A ceremony's sheikh is chosen among the accounts made «مراقب وشيخ حفلة»; anyone in the field observes.
+                fun fits(p: Map<String, Any?>) = role != "ceremony_sheikh" || p["canDoCeremony"] == true
+                val free = a.objs("available").filter(::fits).map { Triple(it.str("id"), it.str("name"), "") }
+                val busy = a.objs("busy").filter(::fits).map { p ->
                     Triple(p.str("id"), p.str("name"), p.objs("items").joinToString("، ") { it.str("label") })
                 }
                 (free + busy).sortedBy { it.second }
             } else {
-                OnlineApi.ceremonyCandidates().filter { it.role == "sheikh" || it.role == "committee_head" }.map { Triple(it.id, it.name, "") }
+                OnlineApi.ceremonyCandidates()
+                    .filter { (it.role == "sheikh" || it.role == "committee_head") && (role != "ceremony_sheikh" || it.canDoCeremony) }
+                    .map { Triple(it.id, it.name, "") }
             }
         } catch (e: CancellationException) {
             throw e
@@ -440,6 +444,11 @@ private fun AddStaffDialog(committee: Committee, role: String, onDone: () -> Uni
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val list = people
                 if (list == null) Text("جارٍ التحميل…")
+                if (list != null && list.isEmpty()) Text(
+                    if (role == "ceremony_sheikh") "لا يوجد حساب مصنف «مراقب وشيخ حفلة» بعد. صنّفه من شاشة الناس ← الحساب."
+                    else "لا يوجد شيوخ متاحون.",
+                    style = MaterialTheme.typography.bodySmall, color = Color(0xFFB45309)
+                )
                 list?.forEach { (id, name, busy) ->
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { chosen = id; conflict = null }) {
                         RadioButton(selected = chosen == id, onClick = { chosen = id; conflict = null })
