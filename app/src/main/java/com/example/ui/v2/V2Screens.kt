@@ -612,6 +612,7 @@ fun V2TeamScreen(data: V2Data, actions: V2Actions, onOpen: (String) -> Unit) {
 
 // ------------------------------------------------------------------------------------------- الناس (الإدارة)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun V2PeopleScreen(data: V2Data, actions: V2Actions, tools: Set<V2Tool>) {
     val context = LocalContext.current
