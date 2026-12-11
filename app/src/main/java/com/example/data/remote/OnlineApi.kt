@@ -142,7 +142,10 @@ object OnlineApi {
         val notificationsEnabled: Boolean?,
         val hasDevice: Boolean,
         val testSentAt: String?,
-        val testAckAt: String?
+        val testAckAt: String?,
+        /** The last Android app version this person opened, even if they used the website after it. */
+        val androidVersion: String? = null,
+        val androidSeenAt: String? = null
     )
 
     /** Everyone's presence (admins and the exams manager). */
@@ -152,7 +155,8 @@ object OnlineApi {
             val id = m["userId"] as? String ?: return@mapNotNull null
             id to Presence(
                 id, m["lastSeenAt"] as? String, m["platform"] as? String, m["appVersion"] as? String,
-                m["notificationsEnabled"] as? Boolean, m["hasDevice"] == true, m["testSentAt"] as? String, m["testAckAt"] as? String
+                m["notificationsEnabled"] as? Boolean, m["hasDevice"] == true, m["testSentAt"] as? String, m["testAckAt"] as? String,
+                m["androidVersion"] as? String, m["androidSeenAt"] as? String
             )
         }.toMap()
     }

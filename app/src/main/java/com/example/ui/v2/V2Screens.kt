@@ -612,6 +612,7 @@ fun V2TeamScreen(data: V2Data, actions: V2Actions, onOpen: (String) -> Unit) {
 
 // ------------------------------------------------------------------------------------------- الناس (الإدارة)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun V2PeopleScreen(data: V2Data, actions: V2Actions, tools: Set<V2Tool>) {
     val context = LocalContext.current
@@ -634,6 +635,12 @@ fun V2PeopleScreen(data: V2Data, actions: V2Actions, tools: Set<V2Tool>) {
     val canPresence = Permissions.can("people.presence")
     var presence by remember { mutableStateOf<Map<String, com.example.data.remote.OnlineApi.Presence>>(emptyMap()) }
     var presenceOf by remember { mutableStateOf<StaffUserDto?>(null) }
+    // The newest published app version, to say who is on it and who isn't.
+    var latestApp by remember { mutableStateOf<String?>(null) }
+    var versionFilter by remember { mutableStateOf<AppVersionState?>(null) }
+    LaunchedEffect(canPresence) {
+        if (canPresence) latestApp = com.example.update.AppUpdater.latestName()
+    }
     LaunchedEffect(canPresence) {
         while (canPresence) {
             runCatching { com.example.data.remote.OnlineApi.presence() }.getOrNull()?.let { presence = it }
@@ -646,6 +653,9 @@ fun V2PeopleScreen(data: V2Data, actions: V2Actions, tools: Set<V2Tool>) {
     val approved = data.staff.filter { it.status != "pending" }
         .filter { query.isBlank() || it.name.contains(query.trim()) || it.phone.contains(query.trim()) }
         .sortedWith(compareBy<StaffUserDto> { roleOrder(it.role) }.thenBy { it.name })
+    val versionCounts = if (canPresence && latestApp != null)
+        approved.groupingBy { appVersionState(presence[it.id], latestApp) }.eachCount() else emptyMap()
+    val shown = if (versionFilter == null) approved else approved.filter { appVersionState(presence[it.id], latestApp) == versionFilter }
     V2Scroll {
         if (requests.isNotEmpty()) {
             item(key = "req-title") { V2Section("طلبات انضمام (${requests.size})") }
@@ -703,13 +713,33 @@ fun V2PeopleScreen(data: V2Data, actions: V2Actions, tools: Set<V2Tool>) {
                 }
             }
         }
+        if (canPresence && latestApp != null && presence.isNotEmpty()) {
+            item(key = "app-versions") {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("نسخة التطبيق (الأحدث $latestApp)", style = V2Type.small, color = LocalV2.current.muted)
+                    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(
+                            AppVersionState.LATEST to "آخر إصدار",
+                            AppVersionState.OLD to "نسخة قديمة",
+                            AppVersionState.NONE to "ما فتحش التطبيق"
+                        ).forEach { (state, label) ->
+                            V2Chip(
+                                "$label (${versionCounts[state] ?: 0})",
+                                selected = versionFilter == state,
+                                onClick = { versionFilter = if (versionFilter == state) null else state }
+                            )
+                        }
+                    }
+                }
+            }
+        }
         item(key = "users-title") { V2Section(if (data.staffLoading && data.staff.isEmpty()) "جارٍ التحميل…" else if (approved.isEmpty()) "المستخدمون" else "المستخدمون (${approved.size})") }
         if (approved.isEmpty() && data.staffLoading && query.isBlank()) item(key = "users-loading") { V2Skeleton() }
         if (approved.isEmpty() && !data.staffLoading) item(key = "users-empty") {
             V2Empty(if (query.isBlank()) "لا يوجد مستخدمون بعد" else "لا يوجد نتيجة للبحث", if (query.isBlank()) "أول من يُقبل سيظهر هنا." else "جرّب جزءاً من الاسم أو آخر أرقام الهاتف.")
         }
         run {
-            v2Rows(approved, key = { "u-${it.id}" }) { u ->
+            v2Rows(shown, key = { "u-${it.id}" }) { u ->
                     val committees = if (u.allCommitteesAllowed) "كل اللجان" else if (u.assignedCommitteeIds.isEmpty()) "بدون لجان" else v2Count(u.assignedCommitteeIds.size, "لجنة واحدة", "لجنتين", "لجان", "لجنة")
                     val permsNote = if (u.permissions.isNotEmpty()) "${u.permissions.size} صلاحية" else null
                     val canEditThisUser = (canManage || canGrant) && (isSuperAdmin || u.role != "super_admin")
@@ -717,12 +747,12 @@ fun V2PeopleScreen(data: V2Data, actions: V2Actions, tools: Set<V2Tool>) {
                         title = u.name,
                         subtitle = listOfNotNull(
                             roleName(u.role), committees, permsNote, if (u.status == "approved") null else "غير مفعّل",
-                            if (canPresence) presenceLine(presence[u.id]) else null
+                            if (canPresence) presenceLine(presence[u.id], latestApp) else null
                         ).joinToString(" · "),
                         mark = { V2Avatar(u.name) },
                         trailing = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (canPresence) V2PresenceDot(presence[u.id], u.name) { presenceOf = u }
+                                if (canPresence) V2PresenceDot(presence[u.id], u.name, latestApp) { presenceOf = u }
                                 if (u.phone.isNotBlank()) V2CallButton(u.name) { V2Intents.call(context, u.phone) }
                             }
                         },
@@ -757,7 +787,7 @@ fun V2PeopleScreen(data: V2Data, actions: V2Actions, tools: Set<V2Tool>) {
             onDelete = { u -> actions.deleteUser(u) }
         )
     }
-    presenceOf?.let { u -> V2PresenceDialog(u.name, u.id, presence[u.id]) { presenceOf = null } }
+    presenceOf?.let { u -> V2PresenceDialog(u.name, u.id, presence[u.id], latestApp) { presenceOf = null } }
     if (showRolesAndProfiles) {
         V2RolesGuideDialog(onDismiss = { showRolesAndProfiles = false })
     }
