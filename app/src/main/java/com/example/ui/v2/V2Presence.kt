@@ -50,9 +50,43 @@ fun seenColor(iso: String?, now: Long = System.currentTimeMillis()): Color {
     return if (s < 120) Color(0xFF16A34A) else if (s < 86_400) Color(0xFFF59E0B) else Color(0xFFB0B7C3)
 }
 
-fun presenceLine(p: OnlineApi.Presence?): String = listOfNotNull(
+/** Compares "1.1.47" with "1.1.46" part by part (numbers, not text). */
+fun compareVersions(a: String, b: String): Int {
+    val x = a.split('.').map { it.trim().toIntOrNull() ?: 0 }
+    val y = b.split('.').map { it.trim().toIntOrNull() ?: 0 }
+    for (i in 0 until maxOf(x.size, y.size)) {
+        val c = (x.getOrElse(i) { 0 }).compareTo(y.getOrElse(i) { 0 })
+        if (c != 0) return c
+    }
+    return 0
+}
+
+enum class AppVersionState { LATEST, OLD, NONE }
+
+/** The person's Android app version: the last one they opened (null = never opened the app). */
+fun androidVersionOf(p: OnlineApi.Presence?): String? =
+    p?.androidVersion?.takeIf { it.isNotBlank() } ?: p?.appVersion?.takeIf { p?.platform == "android" && it.isNotBlank() }
+
+/** Null when the latest published version isn't known yet. */
+fun appVersionState(p: OnlineApi.Presence?, latest: String?): AppVersionState? {
+    if (latest.isNullOrBlank()) return null
+    val v = androidVersionOf(p) ?: return AppVersionState.NONE
+    return if (compareVersions(v, latest) >= 0) AppVersionState.LATEST else AppVersionState.OLD
+}
+
+/** «التطبيق 1.1.47 (آخر إصدار ✓)», «التطبيق 1.1.45: نسخة قديمة (الأحدث 1.1.47)», «ما فتحش التطبيق لسه». */
+fun appVersionText(p: OnlineApi.Presence?, latest: String?): String {
+    val v = androidVersionOf(p) ?: return "ما فتحش التطبيق لسه"
+    return when (appVersionState(p, latest)) {
+        AppVersionState.LATEST -> "التطبيق $v (آخر إصدار ✓)"
+        AppVersionState.OLD -> "التطبيق $v: نسخة قديمة (الأحدث $latest)"
+        else -> "التطبيق $v"
+    }
+}
+
+fun presenceLine(p: OnlineApi.Presence?, latest: String? = null): String = listOfNotNull(
     "آخر ظهور ${agoText(p?.lastSeenAt)}",
-    p?.appVersion?.let { "نسخة $it" },
+    appVersionText(p, latest),
     when {
         p == null -> null
         !p.hasDevice -> "مفيش موبايل متسجّل"
@@ -63,11 +97,11 @@ fun presenceLine(p: OnlineApi.Presence?): String = listOfNotNull(
 
 /** A small dot that opens the person's app status (finger-sized touch area). */
 @Composable
-fun V2PresenceDot(p: OnlineApi.Presence?, name: String, onClick: () -> Unit) {
+fun V2PresenceDot(p: OnlineApi.Presence?, name: String, latest: String? = null, onClick: () -> Unit) {
     Box(
         Modifier.size(48.dp).clip(CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = "حالة تطبيق $name: ${presenceLine(p)}" },
+            .semantics { contentDescription = "حالة تطبيق $name: ${presenceLine(p, latest)}" },
         contentAlignment = Alignment.Center
     ) { Box(Modifier.size(12.dp).clip(CircleShape).background(seenColor(p?.lastSeenAt))) }
 }
@@ -77,7 +111,7 @@ fun V2PresenceDot(p: OnlineApi.Presence?, name: String, onClick: () -> Unit) {
  * answers, so «وصل ✓» means it really arrived.
  */
 @Composable
-fun V2PresenceDialog(name: String, userId: String, initial: OnlineApi.Presence?, onDismiss: () -> Unit) {
+fun V2PresenceDialog(name: String, userId: String, initial: OnlineApi.Presence?, latest: String? = null, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var p by remember { mutableStateOf(initial) }
     var note by remember { mutableStateOf<String?>(null) }
@@ -107,7 +141,12 @@ fun V2PresenceDialog(name: String, userId: String, initial: OnlineApi.Presence?,
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("آخر ظهور: ${agoText(p?.lastSeenAt)}", style = V2Type.body)
-                Text("النسخة: ${p?.appVersion ?: "غير معروفة"}${if (p?.platform == "web") " (الموقع)" else ""}", style = V2Type.body)
+                Text(appVersionText(p, latest), style = V2Type.bodyStrong, color = when (appVersionState(p, latest)) {
+                    AppVersionState.LATEST -> Color(0xFF15803D)
+                    AppVersionState.OLD -> Color(0xFFB45309)
+                    else -> Color.Unspecified
+                })
+                if (p?.platform == "web") Text("آخر دخول كان من الموقع", style = V2Type.small)
                 Text(
                     when {
                         p == null || !p!!.hasDevice -> "الإشعارات: مفيش موبايل متسجّل (ما فتحش التطبيق أو سجّل خروج)"

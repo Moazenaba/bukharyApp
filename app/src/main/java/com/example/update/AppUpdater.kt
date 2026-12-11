@@ -174,6 +174,11 @@ object AppUpdater {
         }
     }
 
+    /** The published version name (for the people list), or null when the manifest can't be read. */
+    suspend fun latestName(): String? = withContext(Dispatchers.IO) {
+        if (!ApiClient.isConfigured) null else runCatching { fetchInfo()?.versionName }.getOrNull()?.takeIf { it.isNotBlank() }
+    }
+
     private fun fetchInfo(): UpdateInfo? {
         val request = Request.Builder().url(ApiClient.baseUrl + MANIFEST_PATH).header("Cache-Control", "no-cache").build()
         client.newCall(request).execute().use { res ->
