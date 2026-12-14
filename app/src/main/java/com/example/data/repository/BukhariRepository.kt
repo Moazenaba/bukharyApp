@@ -427,17 +427,18 @@ class BukhariRepository(
      */
     suspend fun updateQuestion(committeeId: String, questionId: String, completed: Boolean): WriteResult = withContext(Dispatchers.IO) {
         val entity = db.committeeDao().getCommitteeById(committeeId) ?: return@withContext WriteResult.Rejected("اللجنة غير موجودة")
-        val questions = entity.scoringDetails.questions.map {
+        // A committee without questions gets the five (the server does the same on the first tick).
+        val questions = entity.scoringDetails.questions.sortedBy { it.questionNumber }.ifEmpty { com.example.domain.ScoringQuestions.defaults() }.map {
             if (it.id == questionId) it.copy(completed = completed, completedAt = if (completed) now() else null) else it
         }
         val scoring = entity.scoringDetails.copy(questions = questions)
-        db.committeeDao().updateCommittee(entity.copy(scoringDetails = scoring))
-        val result = committeeAction("updateQuestion", committeeId, mapOf("type" to "updateQuestion", "questionId" to questionId, "completed" to completed))
-        val allDone = questions.isNotEmpty() && questions.all { it.completed }
-        if (result !is WriteResult.Rejected && allDone != entity.stages.scoring.completed && Permissions.canOn("committees.scoring", committeeId)) {
-            updateStage(committeeId, "scoring", allDone)
+        // The server completes or reopens «تم التصحيح» with this same tick; the phone shows it at once.
+        val stages = when (val s = com.example.domain.ScoringQuestions.stageAfter(entity.stages, questions)) {
+            null -> entity.stages
+            else -> entity.stages.updateStage("scoring", s, if (s) now() else null)
         }
-        result
+        db.committeeDao().updateCommittee(entity.copy(scoringDetails = scoring, stages = stages))
+        committeeAction("updateQuestion", committeeId, mapOf("type" to "updateQuestion", "questionId" to questionId, "completed" to completed))
     }
 
     /**
