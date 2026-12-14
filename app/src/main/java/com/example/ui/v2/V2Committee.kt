@@ -53,6 +53,7 @@ import com.example.domain.DayText
 import com.example.domain.Logistics
 import com.example.domain.NextStep
 import com.example.domain.STAGE_ORDER
+import com.example.domain.ScoringQuestions
 import com.example.domain.StepKind
 import com.example.domain.v2.V2Stages
 import com.example.domain.v2.V2Tools
@@ -110,6 +111,10 @@ fun V2CommitteeScreen(c: Committee, data: V2Data, actions: V2Actions, tools: Set
         item(key = "step") {
             when {
                 step.kind == StepKind.DONE -> V2Group { V2Row("اكتملت كل مراحل اللجنة", mark = { V2Mark(icon = Icons.Default.CheckCircle) }) }
+                // «التصحيح» is five questions: they are ticked here, and the last one takes the step.
+                step.canDo && step.kind == StepKind.SCORING && ScoringQuestions.left(c) > 0 -> V2NowCard("الخطوة الجاية", step.title) {
+                    V2ScoringQuestions(c, canTick = true, onHero = true) { q, done -> actions.toggleQuestion(c, q, done) }
+                }
                 step.canDo -> V2NowCard("الخطوة الجاية", step.title) {
                     V2Button(
                         if (step.oneTap) "تم، أكّد" else "افتح النموذج",
@@ -221,11 +226,14 @@ fun V2CommitteeScreen(c: Committee, data: V2Data, actions: V2Actions, tools: Set
                     val s = c.stages.getStage(key)
                     val now = key == current
                     val lastDone = s.completed && STAGE_ORDER.drop(i + 1).none { c.stages.getStage(it).completed }
-                    val mayChange = V2Tools.isAdmin(data.user.role.roleKey) && Permissions.canOn(stageRight(key), c.id) && (now || lastDone)
+                    // «التصحيح» opens after its five questions are ticked.
+                    val questionsLeft = if (key == "scoring" && !s.completed) ScoringQuestions.left(c) else 0
+                    val mayChange = V2Tools.isAdmin(data.user.role.roleKey) && Permissions.canOn(stageRight(key), c.id) && (now || lastDone) && questionsLeft == 0
                     V2Row(
                         V2Stages.LABEL[key] ?: key,
                         when {
                             s.completed -> listOfNotNull("تمت", s.completedBy?.takeIf { it.isNotBlank() }).joinToString(" · ")
+                            now && questionsLeft > 0 -> "المرحلة الحالية · فاضل $questionsLeft من ${ScoringQuestions.of(c).size} أسئلة"
                             now -> "المرحلة الحالية"
                             else -> null
                         },
@@ -242,6 +250,14 @@ fun V2CommitteeScreen(c: Committee, data: V2Data, actions: V2Actions, tools: Set
                             }
                         }
                     )
+                    // The questions sit under «التصحيح» while it is the work at hand (and not already in the card above),
+                    // and after it, until the aggregation starts, so a question ticked by mistake can be unticked.
+                    val questionsInCard = step.canDo && step.kind == StepKind.SCORING && ScoringQuestions.left(c) > 0
+                    if (key == "scoring" && !questionsInCard && (now || (s.completed && !c.stages.aggregation.completed))) {
+                        Box(Modifier.padding(start = 56.dp, end = 14.dp, bottom = 12.dp)) {
+                            V2ScoringQuestions(c, canTick = Permissions.canOn("committees.scoring", c.id)) { q, done -> actions.toggleQuestion(c, q, done) }
+                        }
+                    }
                 }
             }
         }

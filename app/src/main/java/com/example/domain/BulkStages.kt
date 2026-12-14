@@ -39,6 +39,8 @@ object BulkStages {
     fun plan(committees: List<Committee>, may: (stage: String, committeeId: String) -> Boolean): List<Pair<Committee, String>> =
         committees.mapNotNull { c ->
             val key = STAGE_ORDER.firstOrNull { !c.stages.getStage(it).completed } ?: return@mapNotNull null
+            // «التصحيح» is taken by ticking its five questions, not from here.
+            if (key == "scoring" && ScoringQuestions.left(c) > 0) return@mapNotNull null
             if (may(key, c.id)) c to key else null
         }
 }

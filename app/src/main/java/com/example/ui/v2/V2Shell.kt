@@ -151,6 +151,8 @@ class V2Actions(
     val sendNoticeTo: (title: String, body: String, audience: Map<String, Any?>, urgent: Boolean, done: (Boolean) -> Unit) -> Unit = { _, _, _, _, d -> d(false) },
     /** Completes ([done] true) or reopens one stage of a committee; the server checks order and rights. */
     val setStage: (Committee, stageKey: String, done: Boolean) -> Unit = { _, _, _ -> },
+    /** Ticks ([done] true) or unticks one scoring question; the last tick completes «تم التصحيح». */
+    val toggleQuestion: (Committee, questionId: String, done: Boolean) -> Unit = { _, _, _ -> },
     val selectCourse: (String?) -> Unit,
     val v2Theme: (String) -> Unit = {},
     val v2FontScale: (Float) -> Unit = {},
